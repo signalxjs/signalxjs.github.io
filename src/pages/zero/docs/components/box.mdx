@@ -1,0 +1,107 @@
+---
+title: "Box"
+description: "The @sigx/zero Box component — a padded panel tinted by a colour role, for callouts, wells and sidebar panels."
+layout: docs
+category: ["Components", "Layout"]
+order: 555
+---
+
+# Box
+
+<p class="lede">A padded panel, tinted by what it means: a callout, a well, a sidebar panel.</p>
+
+## Import
+
+```tsx
+import { Box } from '@sigx/zero/box';
+```
+
+It is also exported from the `@sigx/zero` root, together with `boxAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Box } from '@sigx/zero/box';
+import { Col } from '@sigx/zero/stack';
+
+const Notices = component(() => () => (
+    <Col gap="md">
+        <Box pad="lg" color="warning">Your trial ends on Friday.</Box>
+        <Box pad="lg" color="error">The last payment failed.</Box>
+        <Box pad="lg">No colour: the page's own surface.</Box>
+    </Col>
+));
+```
+
+The tint is the role's soft shade, with text in the ink that belongs on it. A panel is a large area,
+and the full colour would make it look like a warning sign. Zero's tooling checks the contrast of
+each pair, in every theme.
+
+`pad` is `none` until you set it.
+
+### Box or Card
+
+A [Card](/zero/docs/components/card/) has parts: a header, a title, a body and a footer. A Box has
+none, so use it when you only need the surface. A Box has no `size`, because its size is its
+padding, and no `variant`.
+
+A Box says nothing to a screen reader. For a message that appears while the page is open, use an
+[Alert](/zero/docs/components/alert/).
+
+### As your own element
+
+```tsx
+<Box asChild pad="md" color="info">
+    {(p) => <aside {...p}>Prices do not include tax.</aside>}
+</Box>
+```
+
+### As another part's surface
+
+```tsx
+import { component } from 'sigx';
+import { Box } from '@sigx/zero/box';
+import { Menu } from '@sigx/zero/menu';
+
+const Canvas = component(() => () => (
+    <Menu.Root>
+        <Menu.ContextTrigger asChild>
+            {(p) => <Box lend={p} pad="xl" color="neutral">Right-click here</Box>}
+        </Menu.ContextTrigger>
+        <Menu.Popup>
+            <Menu.Item value="paste">Paste</Menu.Item>
+        </Menu.Popup>
+    </Menu.Root>
+));
+```
+
+`lend` takes what another component's `asChild` hands out, so the Box itself is the trigger, with no
+wrapper.
+
+## Anatomy
+
+| Part | Element | Layout attributes |
+|---|---|---|
+| `root` | `div` | `pad`, `pad-x`, `pad-y` |
+
+The root carries the variant axes.
+
+## Props
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `color` | a colour role | — | The tint. Both shipped design systems have all eight roles. |
+| `pad` | spacing step, or per breakpoint | `none` | Space inside the edges. |
+| `padX` / `padY` | spacing step | `pad` | One direction of it. |
+| `asChild` | `boolean` | `false` | Put it on the element you render. |
+| `lend` | the props from another part's `asChild` | — | Merge them into the Box. |
+| `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The other [variant axes](/zero/docs/variant-axes/). The shipped design systems style none of them here. |
+
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through) work
+as everywhere.
+
+## Related
+
+[Card](/zero/docs/components/card/), [Alert](/zero/docs/components/alert/) and
+[Container](/zero/docs/components/container/).

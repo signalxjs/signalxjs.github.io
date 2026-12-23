@@ -1,0 +1,95 @@
+---
+title: "App Shell"
+description: "The @sigx/zero AppShell component — a frame as tall as the window that never scrolls itself, with a main landmark and named panes that scroll on their own."
+layout: docs
+category: ["Components", "Layout"]
+order: 557
+---
+
+# App Shell
+
+<p class="lede">The frame of an app that fills the window: a bar at the top, a sidebar, and panes
+that each scroll on their own while the page stays put.</p>
+
+## Import
+
+```tsx
+import { AppShell } from '@sigx/zero/app-shell';
+```
+
+`AppShell` is a compound: `AppShell.Root`, `AppShell.Body`, `AppShell.Main`, `AppShell.Region`. It is
+also exported from the `@sigx/zero` root, together with `appShellAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { AppShell } from '@sigx/zero/app-shell';
+import { Navbar } from '@sigx/zero/navbar';
+import { Row } from '@sigx/zero/stack';
+
+const Mail = component(() => () => (
+    <AppShell.Root>
+        <Navbar.Root>
+            <Navbar.Start><strong>Mail</strong></Navbar.Start>
+        </Navbar.Root>
+        <AppShell.Body>
+            <AppShell.Main>
+                <Row grow>
+                    <AppShell.Region label="Messages">
+                        {Array.from({ length: 40 }, (_, i) => <p>Message {i + 1}</p>)}
+                    </AppShell.Region>
+                    <AppShell.Region label="Reading pane">
+                        <p>Pick a message.</p>
+                    </AppShell.Region>
+                </Row>
+            </AppShell.Main>
+        </AppShell.Body>
+    </AppShell.Root>
+));
+```
+
+- **Root** is as tall as the window, or as the element around it when that has a height of its own.
+  It never scrolls.
+- **Body** is the row under the bar. A sidebar goes in it, beside Main.
+- **Main** is the page's `<main>`. It doesn't scroll either.
+- **Region** scrolls. Put one in Main for a single page, or several in a growing Row for panes.
+
+For the sidebar that becomes a drawer on a phone, see
+[Building an app shell](/zero/docs/app-shell/).
+
+### Every pane has a name
+
+`label` is required. It makes the pane a landmark that a screen reader can list and jump to, so
+name what is in it: "Messages", not "Left".
+
+A pane is also in the Tab order. Without that, a pane with only text can't be scrolled from the
+keyboard in Safari.
+
+## Anatomy
+
+| Part | Element | Notes |
+|---|---|---|
+| `root` | `div` | As tall as the window, clipped. |
+| `body` | `div` | A row that fills the height left. |
+| `main` | `main` | A column that fills the width left. |
+| `region` | `section` | `aria-label` from `label`, `tabindex="0"`. The scroll box. |
+
+There are no states and no variant axes, and the parts take no `asChild`: rendering these elements
+is what the component is for.
+
+## Props
+
+### `AppShell.Region`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | required | The pane's name. |
+
+All four take `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
+## Related
+
+[Navbar](/zero/docs/components/navbar/), [Drawer](/zero/docs/components/drawer/) and
+[Nav List](/zero/docs/components/nav-list/) fill the frame.

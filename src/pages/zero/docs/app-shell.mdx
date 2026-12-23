@@ -1,0 +1,126 @@
+---
+title: Building an app shell
+description: "A responsive app frame with @sigx/zero — a top bar, a sidebar that is docked on a wide window and a drawer on a narrow one, and content that scrolls on its own"
+layout: docs
+category: Layout
+order: 47
+---
+
+# Building an app shell
+
+<p class="lede">A bar at the top, navigation at the side, content that scrolls. On a phone the
+navigation becomes a drawer. Four components do this together, and you write the navigation
+once.</p>
+
+```tsx
+import { component } from 'sigx';
+import { AppShell, Container, Drawer, NavList, Navbar } from '@sigx/zero';
+
+const views = ['Inbox', 'Drafts', 'Archive'];
+
+const App = component(({ signal }) => {
+    const state = signal({ view: 'Inbox', nav: false });
+    const open = (view: string) => { state.view = view; state.nav = false; };
+
+    return () => (
+        <AppShell.Root>
+            <Drawer.Root modal={{ below: 'md' }} model={() => state.nav}>
+                <Navbar.Root>
+                    <Navbar.Start>
+                        <Drawer.Trigger aria-label="Open navigation">☰</Drawer.Trigger>
+                        <strong>Acme</strong>
+                    </Navbar.Start>
+                </Navbar.Root>
+                <AppShell.Body>
+                    <Drawer.Panel measure="xs">
+                        <Drawer.Title visuallyHidden>Navigation</Drawer.Title>
+                        <NavList.Root label="Main">
+                            <NavList.List>
+                                {views.map((view) => (
+                                    <NavList.Item key={view}>
+                                        <NavList.Link current={state.view === view} onClick={() => open(view)}>
+                                            {view}
+                                        </NavList.Link>
+                                    </NavList.Item>
+                                ))}
+                            </NavList.List>
+                        </NavList.Root>
+                        <Drawer.Close>Close navigation</Drawer.Close>
+                    </Drawer.Panel>
+                    <AppShell.Main>
+                        <AppShell.Region label="Content">
+                            <Container measure="md" padX="lg" padY="lg">
+                                <h1>{state.view}</h1>
+                                {Array.from({ length: 40 }, (_, i) => <p>Line {i + 1}</p>)}
+                            </Container>
+                        </AppShell.Region>
+                    </AppShell.Main>
+                </AppShell.Body>
+            </Drawer.Root>
+        </AppShell.Root>
+    );
+});
+```
+
+## How it fits together
+
+| Part | Does |
+|---|---|
+| [`AppShell`](/zero/docs/components/app-shell/) | The frame: as tall as the window, with `<main>` and panes that scroll. |
+| [`Navbar`](/zero/docs/components/navbar/) | The bar, as the page's `<header>`. |
+| [`Drawer`](/zero/docs/components/drawer/) | The sidebar, docked or as a sheet. |
+| [`NavList`](/zero/docs/components/nav-list/) | The links, as the page's `<nav>`. |
+
+**The Drawer is around everything.** `Drawer.Root` renders no element, so it can hold the bar with
+its trigger and the body with its panel.
+
+**`modal={{ below: 'md' }}` makes it both.** From the design system's `md` breakpoint up, the panel
+is docked beside the content, and the trigger and the close button are hidden. Below it, the panel
+is a sheet that the trigger opens, with the rest of the page inert. That is CSS from the design
+system, so the server's markup is right before any script runs.
+
+**Close it after a choice.** The example sets `state.nav = false` when a view is picked. Otherwise
+the sheet stays open over the new page. While the panel is docked this changes nothing.
+
+**The navigation is in the page once.** There is no second copy for phones, so there is one `<nav>`,
+one place for the current page and nothing to keep in step.
+
+## Several panes
+
+Put a growing Row in Main, with a Region for each pane:
+
+```tsx
+<AppShell.Main>
+    <Row grow>
+        <AppShell.Region label="Messages">…</AppShell.Region>
+        <AppShell.Region label="Reading pane">…</AppShell.Region>
+    </Row>
+</AppShell.Main>
+```
+
+Each scrolls on its own. They share the width by what is in them; for fixed widths, give a pane a
+`class`.
+
+## A page that scrolls as usual
+
+Not every app needs a fixed frame. For a site whose document scrolls, leave AppShell out and use a
+Row:
+
+```tsx
+<Drawer.Root modal={{ below: 'md' }}>
+    <Navbar.Root>…</Navbar.Root>
+    <Row>
+        <Drawer.Panel measure="xs">…</Drawer.Panel>
+        <Stack.Item grow asChild>
+            {(p) => <main {...p}><Container measure="lg" pad="lg">…</Container></main>}
+        </Stack.Item>
+    </Row>
+</Drawer.Root>
+```
+
+## Setup it needs
+
+- **Call the design system's [`installThemes()`](/zero/docs/installation/#wire-the-stylesheets)**
+  before the app renders. It also tells zero the breakpoints. Without it, `below: 'md'` throws.
+- **Import the full stylesheet.** The per-component files leave out the rules that
+  [layout props](/zero/docs/layout/#import-the-full-stylesheet) need.

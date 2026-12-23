@@ -222,6 +222,8 @@ export default defineSSGConfig({
             sectionOrder: [
                 'Getting Started',
                 'Concepts',
+                // The guides, then (below) the tier of components of the same name.
+                'Layout',
                 'Styling',
                 'Authoring design systems',
                 'Platforms',

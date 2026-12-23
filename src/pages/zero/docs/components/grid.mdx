@@ -1,0 +1,123 @@
+---
+title: "Grid"
+description: "The @sigx/zero Grid component — columns that reflow by the room they have, or a fixed count per breakpoint, with cells that span and the design system's spacing."
+layout: docs
+category: ["Components", "Layout"]
+order: 553
+---
+
+# Grid
+
+<p class="lede">Columns. Let them reflow by the room there is, or say how many you want at each
+width.</p>
+
+## Import
+
+```tsx
+import { Grid } from '@sigx/zero/grid';
+```
+
+`Grid` is a compound: `Grid.Root` (also `Grid` itself) and `Grid.Cell`. It is also exported from the
+`@sigx/zero` root, together with `gridAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Grid } from '@sigx/zero/grid';
+import { Card } from '@sigx/zero/card';
+
+const projects = ['Website', 'Mobile app', 'Billing', 'Search', 'Support'];
+
+const Projects = component(() => () => (
+    <Grid cols="auto" track="sm" gap="md">
+        {projects.map((name) => (
+            <Card.Root key={name}>
+                <Card.Title>{name}</Card.Title>
+            </Card.Root>
+        ))}
+    </Grid>
+));
+```
+
+`cols="auto"` fits as many columns as there is room for, and `track` is how narrow a column may get
+before one drops to the next line. There is no breakpoint in it, so it also works inside a panel
+that is narrower than the page. It is what a collection of cards usually wants.
+
+### A number of columns
+
+```tsx
+import { component } from 'sigx';
+import { Grid } from '@sigx/zero/grid';
+import { Box } from '@sigx/zero/box';
+
+const Dashboard = component(() => () => (
+    <Grid cols={{ base: 1, md: 3 }} gap="md">
+        <Grid.Cell span="full"><Box pad="md" color="info">Two invoices are overdue.</Box></Grid.Cell>
+        <Grid.Cell span={{ base: 1, md: 2 }}><Box pad="md" color="neutral">Revenue</Box></Grid.Cell>
+        <Box pad="md" color="neutral">Customers</Box>
+    </Grid>
+));
+```
+
+`cols` counts from 1 to 12, for all widths or per [breakpoint](/zero/docs/layout/#different-values-at-different-widths).
+The columns are equal, and long content doesn't stretch one: they are `minmax(0, 1fr)`, where a
+plain `1fr` refuses to get smaller than what is in it.
+
+`Grid.Cell` is only needed to span. `span="full"` is the whole row, however many columns there are.
+In a one-column grid, give the wide cell `base: 1` as above: a span of 2 there would add a second
+column.
+
+### A grid that is a list
+
+```tsx
+<Grid asChild cols="auto" gap="md">
+    {(p) => (
+        <ul {...p}>
+            <Grid.Cell asChild>{(c) => <li {...c}>First</li>}</Grid.Cell>
+            <Grid.Cell asChild>{(c) => <li {...c}>Second</li>}</Grid.Cell>
+        </ul>
+    )}
+</Grid>
+```
+
+A Grid is only arrangement and has no role. For rows and columns of data, use a
+[Table](/zero/docs/components/table/).
+
+## Anatomy
+
+| Part | Element | Layout attributes |
+|---|---|---|
+| `root` | `div` | `cols`, `track`, `gap`, `gap-x`, `gap-y`, `pad`, `pad-x`, `pad-y`, `align`, `justify` |
+| `cell` | `div` | `span` |
+
+## Props
+
+### `Grid.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `cols` | `1`–`12` or `'auto'`, or per breakpoint | one column | How many columns. |
+| `track` | `'xs' \| 'sm' \| 'md' \| 'lg' \| 'xl'` | `'md'` | The narrowest a column gets under `cols="auto"`: 8, 12, 16, 20 or 24rem in the shipped design systems, never more than the grid's own width. |
+| `gap` | spacing step, or per breakpoint | `none` | Space between the cells. |
+| `gapX` / `gapY` | spacing step | `gap` | Between columns, and between rows. |
+| `pad` | spacing step, or per breakpoint | `none` | Space inside the edges. |
+| `padX` / `padY` | spacing step | `pad` | One direction of it. |
+| `align` | `'start' \| 'center' \| 'end' \| 'stretch' \| 'baseline'`, or per breakpoint | `'stretch'` | Where each item sits in its cell, vertically. |
+| `justify` | `'start' \| 'center' \| 'end'`, or per breakpoint | stretch | Where each item sits in its cell, horizontally. The type also takes `between`, `around` and `evenly`, which do nothing here ([zero#598](https://github.com/signalxjs/zero/issues/598)). |
+| `asChild` | `boolean` | `false` | Put it on the element you render. |
+
+### `Grid.Cell`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `span` | `1`–`12` or `'full'`, or per breakpoint | one column | How many columns the cell takes. |
+| `asChild` | `boolean` | `false` | Put it on the element you render. |
+
+Both take `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
+## Related
+
+[Stack](/zero/docs/components/stack/) for one direction, and
+[Card](/zero/docs/components/card/) for what usually goes in.
