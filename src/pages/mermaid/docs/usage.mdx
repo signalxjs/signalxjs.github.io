@@ -55,7 +55,8 @@ Calls **merge**, so several modules can each contribute a slice, and any compone
 | Option | Default | Description |
 | --- | --- | --- |
 | `themes` | `{ light: 'default', dark: 'dark' }` | Appearance per colour scheme. |
-| `securityLevel` | `'strict'` | Passed to mermaid. Raising it lets diagrams emit raw HTML and click handlers. |
+| `securityLevel` | `'strict'` | Passed to mermaid. Raising it lets diagrams emit raw HTML and click handlers. What each level does depends on the [mermaid version](#mermaid-versions). |
+| `plugins` | — | mermaid 13 only: a function returning the plugins to register when mermaid loads. |
 | `config` | `{}` | Merged into `mermaid.initialize()`. `themeVariables` merges rather than replaces. |
 | `resolveColorScheme` | — | Override colour-scheme detection entirely. |
 
@@ -128,6 +129,39 @@ When the resolved appearance changes, already-rendered diagrams re-render; ones 
 "Changes" means the colour scheme, the theme name, **or** the resolved `variables` — all three, because with per-scheme variables both schemes usually name `base`, and a daisyUI swap between two light themes changes neither the scheme nor the name while changing every colour.
 
 The watcher fires on `data-theme` / `class` / `style` mutations on `<html>` and on `prefers-color-scheme`. **A theme delivered purely by swapping a stylesheet is not observable** — call `renderDiagram` again, or toggle an attribute.
+
+## mermaid versions
+
+mermaid 11, 12 and 13 work. You install mermaid yourself, so you choose. 12 and 13 can draw the same source differently from 11.
+
+mermaid 13 moved features out of its core. To keep the ones you use:
+
+| You use | On mermaid 13 |
+| --- | --- |
+| `click A callback` / `call fn()`, actor menus in sequence diagrams | Install `@mermaid-js/plugin-interactions` **and** set `securityLevel: 'loose'` |
+| HTML in labels (`htmlLabels`) | Install `@mermaid-js/plugin-html-labels` |
+| `securityLevel: 'sandbox'` or `'antiscript'` | Gone. Treated as `'strict'`; there is no sandbox iframe |
+| `look`, `themeCSS`, `dompurifyConfig`, `defaultRenderer` | Ignored |
+
+Register the plugins before the first diagram:
+
+```ts
+import { configureMermaid } from '@sigx/mermaid';
+
+configureMermaid({
+    securityLevel: 'loose',
+    plugins: async () => [
+        (await import('@mermaid-js/plugin-interactions')).interactions,
+        (await import('@mermaid-js/plugin-html-labels')).htmlLabels,
+    ],
+});
+```
+
+Import them inside the function, so that they load with mermaid and not with your app. They are registered once, so `plugins` belongs in the global configuration and not in `options`.
+
+`'loose'` lets a diagram run click handlers and write raw HTML. Use it only for diagrams you wrote yourself.
+
+When mermaid 13 ignores a setting, the package logs a warning, outside production builds. A changed `securityLevel` is logged in production too. The rest is in [mermaid's migration guide](https://github.com/mermaid-js/mermaid/blob/mermaid%4013.0.0/v13/docs/MIGRATION.md).
 
 ## Styling
 
