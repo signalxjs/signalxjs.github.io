@@ -664,6 +664,10 @@ interface SSRPlugin {
     resolveBoundary?(vnode: VNode, ctx: SSRContext): ResolvedBoundary | undefined | void;
     transformComponentContext?(ctx: SSRContext, vnode: VNode, componentCtx: ComponentSetupContext): ComponentSetupContext | void;
     afterRenderComponent?(id: number, vnode: VNode, html: string, ctx: SSRContext): string | void;
+    claims?: {
+      component?(type: any): boolean;
+      callSite?(props: Record<string, any>): boolean;
+    };
     onAsyncComponentResolved?(id: number, html: string, ctx: SSRContext): { html?: string; script?: string; preScript?: string } | void;
     assets?(ctx: SSRContext): { modulepreload?: string[] } | void;
     getInjectedHTML?(ctx: SSRContext): string | Promise<string>;
@@ -701,6 +705,12 @@ Server hooks, in lifecycle order around each component:
   Use it to capture per-boundary state into `ctx.getBoundary(id)`. To influence
   what a component *renders*, use `transformComponentContext`; rewriting emitted
   markup is deliberately unsupported.
+- `server.claims` says which components the three hooks above act on: by the
+  component's type, or by the props where it is used. Only builds made with the
+  Velt compiler read it. Such a build can write a component's HTML without running
+  its `setup()`, and does so for components no plugin claims; the hooks of a plugin
+  with `claims` are then not called for them. Claim every component your hooks
+  change. Without `claims`, the hooks see every component, as they always do on Node.
 - `server.onAsyncComponentResolved` can rewrite a streamed replacement, with
   `script` (runs after the `$SIGX_REPLACE` call) or `preScript` (runs before it —
   for state that must land before `sigx:async-ready` dispatches).
@@ -726,6 +736,15 @@ Client hooks (during hydration):
   respect it, or it will latch a child's marker. See
   [Bounding a marker search](#bounding-a-marker-search).
 - Exported as a type from the main entry.
+
+#### Velt builds
+
+Under the `"velt"` export condition, `@sigx/server-renderer/server` also exports
+`ssrWriter`, `writeChild` and `renderFallback`, which the compiled code calls, and
+`SsrWriter` and `removeSsrWriter` beside them. In the
+same builds `@sigx/ssr-islands` and `@sigx/resume` resolve to an entry with only their
+server half, with the same `islandsPlugin()` and `resumePlugin()`. There is nothing to
+configure, and other builds don't see any of this.
 
 ### SSRContext
 
