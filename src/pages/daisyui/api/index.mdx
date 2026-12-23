@@ -8,168 +8,83 @@ order: 100
 
 # DaisyUI API Reference
 
-Complete API reference for `@sigx/daisyui`.
+Everything is exported from `@sigx/daisyui`. Each component's page lists its props, events and slots, with live examples.
+
+## Components
+
+| Group | Components |
+| --- | --- |
+| Actions | [`Button`](/daisyui/docs/components/button), [`Dropdown`](/daisyui/docs/components/dropdown), [`Modal`](/daisyui/docs/components/modal), [`Swap`](/daisyui/docs/components/swap) |
+| Forms | [`Input`](/daisyui/docs/components/input), [`Textarea`](/daisyui/docs/components/textarea), [`Select`](/daisyui/docs/components/select), [`Checkbox`](/daisyui/docs/components/checkbox), [`Radio`](/daisyui/docs/components/radio), [`Toggle`](/daisyui/docs/components/toggle), [`Range`](/daisyui/docs/components/range), [`Rating`](/daisyui/docs/components/rating), [`FileInput`](/daisyui/docs/components/file-input), [`FormField`](/daisyui/docs/components/form-field), [`Fieldset`](/daisyui/docs/components/fieldset), [`Label`](/daisyui/docs/components/label) |
+| Layout | [`Flex`](/daisyui/docs/components/flex), [`Row`](/daisyui/docs/components/flex), [`Col`](/daisyui/docs/components/flex), [`Stack`](/daisyui/docs/components/stack), [`Join`](/daisyui/docs/components/join), [`Divider`](/daisyui/docs/components/divider), [`Drawer`](/daisyui/docs/components/drawer), [`Hero`](/daisyui/docs/components/hero), [`Footer`](/daisyui/docs/components/footer), [`Indicator`](/daisyui/docs/components/indicator), [`Mask`](/daisyui/docs/components/mask), [`Carousel`](/daisyui/docs/components/carousel) |
+| Navigation | [`Navbar`](/daisyui/docs/components/navbar), [`Menu`](/daisyui/docs/components/menu), [`Tabs`](/daisyui/docs/components/tabs), [`Breadcrumbs`](/daisyui/docs/components/breadcrumbs), [`Pagination`](/daisyui/docs/components/pagination), [`Steps`](/daisyui/docs/components/steps), [`Link`](/daisyui/docs/components/link) |
+| Data | [`Card`](/daisyui/docs/components/card), [`Table`](/daisyui/docs/components/table), [`Stats`](/daisyui/docs/components/stat), [`Avatar`](/daisyui/docs/components/avatar), [`Badge`](/daisyui/docs/components/badge), [`Chat`](/daisyui/docs/components/chat), [`Accordion`](/daisyui/docs/components/accordion), [`Timeline`](/daisyui/docs/components/timeline), [`Countdown`](/daisyui/docs/components/countdown), [`Diff`](/daisyui/docs/components/diff), [`Kbd`](/daisyui/docs/components/kbd), [`Status`](/daisyui/docs/components/status) |
+| Feedback | [`Alert`](/daisyui/docs/components/alert), [`Toast`](/daisyui/docs/components/toast), [`Tooltip`](/daisyui/docs/components/tooltip), [`Loading`](/daisyui/docs/components/loading), [`Progress`](/daisyui/docs/components/progress), [`RadialProgress`](/daisyui/docs/components/radial-progress), [`Skeleton`](/daisyui/docs/components/skeleton) |
+| Text | [`Text`](/daisyui/docs/components/text), [`Heading`](/daisyui/docs/components/text) |
+| Mockups | [`Mockup.Browser`](/daisyui/docs/components/browser), [`Mockup.Code`](/daisyui/docs/components/code), [`Mockup.Phone`](/daisyui/docs/components/phone), [`Mockup.Window`](/daisyui/docs/components/window) |
+| Theme | [`ThemeProvider`](/daisyui/docs/components/theme-controller), [`ThemeToggle`](/daisyui/docs/components/theme-controller), [`ThemeSelector`](/daisyui/docs/components/theme-controller), [`ThemeConfigurator`](/daisyui/docs/components/theme-controller) |
+
+`Container` limits and centers the page width. `Icon` renders an icon font class.
+
+`Artboard` is deprecated, because daisyUI 5 removed it. Use `Mockup.Phone`, or a box with a `width` and `height`.
 
 ## Theme Functions
 
 ### initializeTheme
 
-Initializes the theme system. Call on app mount.
+Applies the visitor's theme. Call it once, before the app mounts.
 
 ```tsx
 import { initializeTheme } from '@sigx/daisyui';
 
-initializeTheme({
-    defaultTheme?: string,  // Default: 'light'
-    storageKey?: string,    // Default: 'theme'
-});
+initializeTheme({ defaultTheme: 'light' });
 ```
+
+It takes the theme stored in `localStorage` under `daisy-theme`. Without one it uses `dark` when the system prefers dark, and `defaultTheme` (`'light'`) otherwise.
 
 ### setTheme
 
-Sets the current theme.
+Applies a theme and stores it.
 
 ```tsx
-import { setTheme } from '@sigx/daisyui';
-
 setTheme('dark');
 ```
 
-### getTheme
+### getCurrentTheme
 
-Gets the current theme.
-
-```tsx
-import { getTheme } from '@sigx/daisyui';
-
-const theme = getTheme(); // 'dark'
-```
-
----
-
-## Components
-
-### Button
+The theme set on the document, or `null`.
 
 ```tsx
-interface ButtonProps {
-    variant?: 'primary' | 'secondary' | 'accent' | 'ghost' | 'link' | 'info' | 'success' | 'warning' | 'error';
-    size?: 'xs' | 'sm' | 'md' | 'lg';
-    outline?: boolean;
-    loading?: boolean;
-    disabled?: boolean;
-    onClick?: () => void;
-}
+const theme = getCurrentTheme();
 ```
 
-### Modal
+### toggleDarkMode
+
+Switches between two themes, `light` and `dark` unless you name others.
 
 ```tsx
-interface ModalProps {
-    isOpen: boolean;
-    onClose: () => void;
-    closeOnBackdrop?: boolean;  // Default: true
-    closeOnEscape?: boolean;    // Default: true
-}
-
-// Sub-components
-Modal.Header
-Modal.Body  
-Modal.Actions
+toggleDarkMode();
+toggleDarkMode('cupcake', 'forest');
 ```
 
-### Card
+### getPreferredTheme
+
+The theme `initializeTheme` would apply, without applying it.
 
 ```tsx
-interface CardProps {
-    compact?: boolean;
-    bordered?: boolean;
-    imageFull?: boolean;
-}
-
-// Sub-components
-Card.Image
-Card.Body
-Card.Title
-Card.Actions
+const theme = getPreferredTheme('light');
 ```
 
-### Input
+## Theme Configurations
 
-```tsx
-interface InputProps {
-    type?: string;           // Default: 'text'
-    placeholder?: string;
-    label?: string;
-    error?: string;
-    size?: 'xs' | 'sm' | 'md' | 'lg';
-    variant?: 'bordered' | 'ghost';
-    value?: string;
-    onInput?: (value: string) => void;
-}
-```
+For tools that let people edit a theme. A `ThemeConfigData` holds the colors, corner rounding, sizes and effects; [`ThemeConfigurator`](/daisyui/docs/components/theme-controller#themeconfigurator) edits one.
 
-### Alert
-
-```tsx
-interface AlertProps {
-    variant?: 'info' | 'success' | 'warning' | 'error';
-    dismissible?: boolean;
-    onDismiss?: () => void;
-}
-```
-
-### Badge
-
-```tsx
-interface BadgeProps {
-    variant?: 'primary' | 'secondary' | 'accent' | 'ghost' | 'info' | 'success' | 'warning' | 'error';
-    size?: 'xs' | 'sm' | 'md' | 'lg';
-    outline?: boolean;
-}
-```
-
-### ThemeToggle
-
-```tsx
-interface ThemeToggleProps {
-    themes?: string[];  // Default: ['light', 'dark']
-}
-```
-
-### Dropdown
-
-```tsx
-interface DropdownProps {
-    position?: 'top' | 'bottom' | 'left' | 'right';
-    align?: 'start' | 'end';
-    hover?: boolean;
-}
-
-// Sub-components
-Dropdown.Toggle
-Dropdown.Menu
-Dropdown.Item
-```
-
-### Tabs
-
-```tsx
-interface TabsProps {
-    variant?: 'boxed' | 'bordered' | 'lifted';
-    size?: 'xs' | 'sm' | 'md' | 'lg';
-}
-
-// Sub-components
-Tabs.Tab: { active?: boolean; disabled?: boolean }
-```
-
-### Progress
-
-```tsx
-interface ProgressProps {
-    value: number;
-    max?: number;       // Default: 100
-    variant?: 'primary' | 'secondary' | 'accent' | 'info' | 'success' | 'warning' | 'error';
-}
-```
+| Export | What it does |
+| --- | --- |
+| `DEFAULT_THEME_CONFIG`, `THEME_PRESETS` | A light theme to start from, and the presets by name |
+| `generateThemeCSS(config)` | The `@plugin "daisyui/theme"` block for your stylesheet |
+| `generateThemeJSON(config)`, `parseThemeJSON(json)` | Export and import; `parseThemeJSON` returns `null` for something else |
+| `applyThemeToDocument(config)`, `applyThemeToElement(element, config)` | Apply a configuration at runtime |
+| `saveThemeConfig(key, config)`, `loadThemeConfig(key)` | Keep one in `localStorage` |
+| `cloneThemeConfig(config)`, `generateRandomTheme()` | A copy, and a random theme |
+| `hexToOklch(hex)`, `oklchToHex(color)` | Convert colors |
