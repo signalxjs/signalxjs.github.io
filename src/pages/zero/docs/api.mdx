@@ -16,7 +16,7 @@ contract, the behaviors and the theme engine.</p>
 
 ## Component subpaths
 
-`@sigx/zero/<scope>` for each of the 51 scopes — `@sigx/zero/button`, `@sigx/zero/tabs`,
+`@sigx/zero/<scope>` for each of the 67 scopes — `@sigx/zero/button`, `@sigx/zero/tabs`,
 `@sigx/zero/dialog`, `@sigx/zero/radio-group`, `@sigx/zero/tree-view`, … Each exports the
 compound (`Tabs`, with `Tabs.Root`, `Tabs.List`, …), its `xAnatomy`, the `XRootProps` /
 `XPartProps` types, and where the component has one, its `useXContext` injectable. The
@@ -28,7 +28,7 @@ not a scope and has no anatomy — see
 
 ## `@sigx/zero` (root)
 
-Everything below, plus every component. Also `anatomies` — the closed registry of all 51
+Everything below, plus every component. Also `anatomies` — the closed registry of all 67
 anatomies — and the `ZeroAnatomies` / `ZeroScope` types.
 
 ## `@sigx/zero/anatomy`
@@ -48,6 +48,7 @@ token hints as typed objects with a `selector(part, state?)` builder and `toJSON
 | `variantAttrs(props)` | The single pass-through from `color` / `size` / `variant` / `axes` / `mods` to `data-*`, with the reserved-name guards. `RESERVED_AXES`, `VARIANT_AXES`, `MOD_ATTR_PREFIX`. |
 | `renderAsChild(slot, bag)`, `synthesizesClickFrom(target, key)` | The `asChild` helpers. |
 | `htmlAttrs(props)`, `RESERVED_DATA_ATTRS` | The attribute pass-through: picks `aria-*`, the app's `data-*`, `id`, `title` and `role` out of a part's props, and throws on a contract-owned `data-*`. Types `WithHtmlAttrs`, `HtmlAttrValue`. See [Accessibility](/zero/docs/accessibility/#attribute-pass-through). |
+| `JsxProps<P>`, `FactoryBrands` | For a component that is generic over its item type: the props a generic call signature takes, and the brands its static object keeps. |
 | `WithClass`, `WithDisabled`, `WithColor`, `WithSize`, `WithVariant`, `WithAxes`, `WithMods`, `WithVariantAxes<S>`, `WithVariantAxesOpen<S>`, `WithOrientation`, `WithAsChild`, `WithHtmlAttrs`, `WithVisuallyHidden`, `WithTextControlEvents`, `TextControlHandle<E>`, `PartProps` | The prop fragments components compose. |
 | `ZeroVocabulary`, `ColorValueFor<S>`, `SizeScaleFor<S>`, `VariantValueFor<S>`, `AxesFor<S>`, `ModsFor<S>`, `ZeroThemeName`, `ZeroThemeNameOrCustom`, `ZeroProperty`, `ZeroBreakpoint`, `ZeroTokenCategory`, `TokenKeyFor<C>` | The augmentation seam and its resolvers. `cssVar(name)`, `token(category, key)`. |
 | `RECOMMENDED_ROLE_LIST`, `BASE_SURFACE_TOKEN_LIST`, `SIZE_SCALE_LIST`, `TOKEN_CATEGORIES`, `TOKEN_KEY_PATTERN`, `TEXT_FIXED_PREFIX`, `CSS_COLOR_KEYWORDS`, `ROLE_NAME_PATTERN`, `tokenProperty`, `resolveColorToken`, `defaultSwatch` | The token contract. Types: `SizeScale`, `RecommendedSize`, `RecommendedRole`, `BaseSurfaceToken`, `ColorValue`, `BackgroundValue`, `TokenCategory`, `TokenCategoryId`, `TokenCategoryShape`, `TokenSyntax`. |
@@ -60,7 +61,8 @@ the `asChild` helpers — importable without `lib.dom`.
 
 | Export | What |
 |---|---|
-| `createControllableState(getModel, default, onChange?)` | The `model` primitive. Type `ControllableState<T>`. |
+| `createControllableState(getModel, default, onChange?, options?)` | The `model` primitive; returns a sigx `Model<T>`. Types `ControllableState<T>`, `ControllableOptions`. |
+| `namedModel(model)`, `derivedModel(read, write)`, `createInertState(initial)`, `timingModifiers(modifiers)` | A named model's plain type, a model over a projection, a context fallback's state, and the modifiers to pass to an inner element. See [Behaviors](/zero/docs/behaviors/#controllable-state). |
 | `createId(prefix?)`, `useIdGenerator`, `zeroPlugin()` | SSR-safe ids. Type `IdGenerator`. |
 | `createListController()`, `moveHighlight`, `optionText` | Item registration. Types `ListItem`, `ListController`, `HighlightStep`. |
 | `createRovingKeydown(options)` | Roving focus. Type `RovingOptions`. |
@@ -71,14 +73,18 @@ the `asChild` helpers — importable without `lib.dom`.
 | `createPressFeedback(options)` | Press feedback. Types `PressFeedbackOptions`, `PressFeedbackHandlers`. |
 | `createSpinPress(options)` | Hold-to-repeat. Types `SpinPressOptions`, `SpinPressHandlers`. |
 | `isFocusVisible(el)`, `createFocusRestore(isOpen)`, `focusFirst(container)`, `getTabbables(container)` | Focus. |
-| `useFieldContext`, `provideFieldContext(ctx)` | The Field context. Type `FieldContext`. |
+| `useFieldContext`, `provideFieldContext(ctx)`, `useFieldsetContext`, `provideFieldsetContext(ctx)` | The Field and Fieldset contexts. Types `FieldContext`, `FieldsetContext`, `FieldValidity`, `FieldValidityReport`. |
+| `createFormControl(options)`, `onFormReset(getEl, restore)`, `VISUALLY_HIDDEN_STYLE` | Form participation. Types `FormControl`, `FormControlOptions`, `FormControlProps`, `FormControlFlags`, `FormOwned`. See [Behaviors](/zero/docs/behaviors/#form-participation). |
 | `createVirtualList(options)` | Windowing for long lists, with stick-to-bottom. Types `VirtualList`, `VirtualListOptions`, `VirtualRow`. See [Behaviors](/zero/docs/behaviors/#long-lists). |
 | `createAutosize(textarea)` | The runtime half of Textarea autosize. Type `Autosize`. |
-| `segmentOptions(options)` | Option grouping. Types `OptionInput`, `OptionSegment`. |
+| `createCollection(options)`, `defaultItemKey`, `defaultItemLabel`, `segmentBy(items, groupOf)` | A listbox's items as data. Types `Collection`, `CollectionOptions`, `CollectionEntry`, `CollectionSegment`. See [Behaviors](/zero/docs/behaviors/#collections-and-listboxes). |
+| `createListbox(options)`, `createListboxCore(options)`, `createListboxItem(options)`, `createGroupPresence`, `announceGroupLabel`, `defaultFilter`, `stepKeys` | Selection, filtering, highlight and typeahead over a collection. Types `Listbox`, `ListboxCore`, `ListboxOptions`, `WebListboxOptions`, `ListboxItem`, `ListboxItemOptions`, `GroupPresence`. |
+| `syncPopover(getEl, isOpen)` | A `popover` element shown exactly while the state says so. |
 | `useMediaQuery(query \| range, options?)`, `breakpointQuery(range, breakpoints?)` | A media query or a design-system breakpoint range as an SSR-safe reactive boolean, and the query string a range names. Types `BreakpointRange`, `MediaQueryInput`, `MediaQueryOptions`, `MediaQueryMatch`. See [Breakpoints in JS](/zero/docs/theming/#breakpoints-in-js). |
 
 `@sigx/zero/behaviors/core` is the platform-neutral subset: controllable state, ids, the
-field context, option segmentation and the list controller with an open element type. See
+field and fieldset contexts, `createFormControl`, collections, `createListboxCore` and the list
+controller with an open element type. See
 [Behaviors](/zero/docs/behaviors/).
 
 ## `@sigx/zero/theme`

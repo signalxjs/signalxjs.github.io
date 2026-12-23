@@ -1,0 +1,242 @@
+---
+title: Upgrading
+description: "What to change in an app, a design system or an ecosystem package when you move @sigx/zero to a newer version — 0.18, 0.14 and the 0.2 to 0.3 rewrite of Select, Combobox, forms and model names"
+layout: docs
+category: Getting Started
+order: 35
+---
+
+# Upgrading
+
+<p class="lede">What to change when you move to a newer `@sigx/zero`, newest first. Do every
+section above the version you have now. Versions that are not listed need no change in an
+app.</p>
+
+`@sigx/zero`, `@sigx/zero-kit` and the shipped design systems (`@sigx/zero-basic`,
+`@sigx/zero-daisyui`) share one version. Upgrade them together:
+
+```bash
+pnpm add @sigx/zero@latest @sigx/zero-basic@latest
+```
+
+The changelogs of [`@sigx/zero`](https://github.com/signalxjs/zero/blob/main/packages/zero/CHANGELOG.md)
+and [`@sigx/zero-kit`](https://github.com/signalxjs/zero/blob/main/packages/zero-kit/CHANGELOG.md)
+list everything else, new features included.
+
+## To 0.18
+
+No export, part or attribute was removed. These can need a change in an app:
+
+- **Install `sigx` 1.1 or later.** The other core packages stay at `^1.0.0`.
+- **Rename your own `data-x-*` attributes on zero parts.** The prefix belongs to ecosystem
+  components now, and a part throws on it. An axis named `x-…` is refused too.
+- **`Stack.Item grow` starts from zero.** Several growing items share the space equally instead of
+  by content, and in a column one can be smaller than its content. Set `flex-basis: auto` on the
+  item for the old behaviour.
+- **Popups carry their trigger's axes.** A Dialog, Drawer, Popover, Tooltip, Menu or HoverCard
+  popup has the trigger's `data-color`, `data-size` and so on. Check CSS of your own that selects
+  such an attribute without naming a part, for example `[data-color="error"]`.
+- **Two new flags can change markup snapshots.** `Field.Root` has `data-placeholder` while its
+  control is empty, and `Navbar.Root` has `data-scrolled` once the page is scrolled.
+- **Move text such as `https://` or `kg` from `Input.Adornment` to `Input.Affix`.** It still works
+  in an adornment, but design systems now align an affix as text and an adornment as an icon.
+- **`Combobox.Root` without `items` types its `filter` function's first argument as `string`**, the
+  item's label.
+- **TypeScript no longer checks the element type inside a `children` array.**
+- **A list that follows its tail resumes only on a downward scroll** to the end. `ChatLog` and
+  `createVirtualList({ stickToBottom: true })` could start following again right after the reader
+  scrolled up; if you worked around that, remove it.
+
+The shipped design systems no longer need `@sigx/zero-kit` at run time. If you installed the kit
+only to make `installThemes` import, remove it.
+
+For a design system of your own:
+
+- **A theme can fail validation where it passed before.** Each role's `-soft` tint is measured
+  against the ink on it. Set `<role>-soft-content` to the value the message suggests.
+- **Style `slider.mark` in both states.** It has `data-state="active"` on the filled span and
+  `inactive` off it.
+- **Building for lynx?** Move the default and the reads of `--table-cell-align` into `targets.web`.
+- **`grow`** on stack, **`scrollContainer`** on navbar and **`filterItems`** on combobox are
+  reserved prop names, so a vendor API can't use them there.
+- **Upgrade the kit with zero.** An older kit rejects the new manifest keys.
+
+## To 0.14
+
+The keyboard for the tags of a `multiple` [Combobox](/zero/docs/components/combobox/) changed:
+
+- **Backspace on an empty input takes two presses** to remove the last tag: the first focuses it,
+  the second removes it.
+- **Tags take focus**, with the arrow keys from the input. `Combobox.TagRemove` left the Tab order.
+
+Tests that press Backspace once, or tab to a remove button, need the change.
+
+## To 0.7
+
+An item or branch of a single-select [Tree View](/zero/docs/components/tree-view/) with the value
+`''` throws, because the empty string means that nothing is selected. Give it another value.
+
+## From 0.2 to 0.3
+
+This is the big one. 0.2.0-beta.1 was npm's `latest` for a while, and 0.4.0 is the first plain
+release after it, so an app moving from 0.2 to any later version needs this section.
+
+### The core is sigx 1.x
+
+Move the app to sigx 1 first, one copy of each package, and `@sigx/vite` with it. JSX expressions
+are typed there (`JSXElement`, not `any`): a hand-written `asChild` helper that returned `unknown`
+stops compiling, so type its result `JSXElement | JSXElement[] | undefined`.
+
+### Select and Combobox: `options` is `items`
+
+The model holds the **item**, unless `itemValue` says what it holds. Nothing selected is `null`,
+not `''`.
+
+```tsx
+// before: the model is a string, '' when empty
+<Select.Root options={[{ value: 'ask', label: 'Ask' }, { value: 'deny', label: 'Deny' }]}
+             model={() => state.mode} />
+
+// after: a string model needs itemValue, and is null when empty
+<Select.Root items={[{ value: 'ask', label: 'Ask' }, { value: 'deny', label: 'Deny' }]}
+             itemValue={(o) => o.value}
+             model={() => state.mode} />
+
+// or let the model hold the item
+<Select.Root items={modes} itemLabel={(m) => m.title} model={() => state.mode} />
+```
+
+- `itemKey`, `itemLabel`, `itemDisabled` and `itemGroup` read your objects, so they need no
+  reshaping. See [Select](/zero/docs/components/select/#items-that-are-objects).
+- `multiple` makes the model an array.
+- **Combobox filters `items` by default**, by a contains-match on the label. Pass
+  `filter={(item, query) => …}` for your own rule, or `filter={false}` to filter yourself.
+  Hand-written `Combobox.Item` children are not filtered unless you set `filterItems`.
+- With hand-written items the model is still a string, `''` when empty.
+
+### Native Select is gone
+
+There is one [Select](/zero/docs/components/select/). It posts through a real hidden `<select>`, so
+forms, `multiple` and `required` work as they did with `NativeSelect`. `segmentOptions` and the
+`OptionInput` type went with it; use
+[`createCollection`](/zero/docs/behaviors/#collections-and-listboxes) or `segmentBy`.
+
+### Select, Combobox and ToggleGroup post through a hidden `<select>`
+
+It was an `<input type="hidden">`. Tests and CSS that look for the posted element change:
+
+```css
+/* before */
+[data-scope="select"] input[type="hidden"] { … }
+/* after */
+[data-scope="select"] select[data-part="hidden-input"] { … }
+```
+
+It renders only while `name` is set. `required` is now checked by the browser, a disabled control
+never posts, and a form reset restores the default.
+
+### ToggleGroup's model follows `multiple`
+
+It was always a `string[]`. In single mode it is now a `string`, `''` when nothing is pressed.
+
+```tsx
+<ToggleGroup.Root model={() => state.view} />            // string
+<ToggleGroup.Root multiple model={() => state.views} />  // string[]
+```
+
+### Renamed props and events
+
+| Component | Before | After |
+|---|---|---|
+| Swap | `defaultOn` | `defaultActive` |
+| Swap | `onChange` | `onActiveChange` |
+| TreeView | `onExpandedChange` | `onExpandedValuesChange` |
+
+Every model now follows [one naming rule](/zero/docs/models/#the-names). `NumberInput`'s
+`defaultValue` also takes `null`, and FileUpload (`defaultFiles`), Tooltip and Menu
+(`defaultOpen`) got the seed they were missing.
+
+### Some parts refuse `role` and `id`
+
+Every part forwards `aria-*`, your own `data-*`, `id`, `title` and `role`. Where a role or id is
+what makes the component work, the type refuses it: `role` on a tab, a tree item or a popup, `id`
+on a label, a title or a panel. Remove the ones the compiler points at.
+
+### Closing a Dialog or Drawer
+
+`openChange(false)` still fires, and a `close` event follows it with a reason and the closer's
+value. A confirm dialog needs no flag beside its model any more:
+
+```tsx
+<Dialog.Root onClose={(d) => { if (d.value === 'delete') remove(); }}>
+    <Dialog.Trigger>Delete…</Dialog.Trigger>
+    <Dialog.Popup>
+        <Dialog.Title>Delete the file?</Dialog.Title>
+        <Dialog.Cancel>Cancel</Dialog.Cancel>
+        <Dialog.Close value="delete">Delete</Dialog.Close>
+    </Dialog.Popup>
+</Dialog.Root>
+```
+
+A non-modal popup that starts open is open in the server's markup too. Remove CSS that hid the
+flash.
+
+### Button: `loading` is a prop
+
+```tsx
+// before
+<Button.Root disabled mods={{ loading: true }}>Save</Button.Root>
+// after
+<Button.Root loading>Save</Button.Root>
+```
+
+The button keeps focus while it loads, and draws a spinner.
+
+### Code you can delete
+
+Each of these replaces something apps wrote by hand:
+
+| Yours | Now |
+|---|---|
+| Flex helpers and their CSS | `Stack`, `Row`, `Col`, `Spacer`, `Grid`, `Center`, `Box`, `Container` |
+| A raw `<button>` wearing zero's attributes, for an `aria-label` or `form` | `Button.Root` forwards them |
+| `.sr-only` | `VisuallyHidden`, or `visuallyHidden` on the part — see [Accessibility](/zero/docs/accessibility/#visually-hidden-still-named) |
+| A textarea that counts lines to grow | `minRows` / `maxRows` — see [Textarea](/zero/docs/components/textarea/#autosize) |
+| A mention popup over a composer | `Combobox.Root trigger="@"` — see [Combobox](/zero/docs/components/combobox/) |
+| A sidebar and a drawer with the same links | `Drawer.Root modal={{ below: 'md' }}` — see [Drawer](/zero/docs/components/drawer/) |
+| `matchMedia` with your own breakpoints | `useMediaQuery` — see [Theming](/zero/docs/theming/#breakpoints-in-js) |
+
+### Ecosystem components
+
+- **`ControllableState<T>` is a sigx `Model<T>`.** A hand-written `{ get value, set value }` object
+  no longer fits; use `createInertState(initial)`.
+- **A `FieldContext` you provide by hand needs `size()`.** Return `undefined` for no size.
+- **Render the root's axes with `createFormControl(…).axisAttrs()`** instead of
+  `variantAttrs(props)`, so the control takes its Field's size. See
+  [Form participation](/zero/docs/behaviors/#form-participation).
+- **Declare the package with a `"sigx-zero"` field**, and check it with `sigx zero:fragment`. See
+  [Building your own component](/zero/docs/ecosystem-components/).
+
+### Design systems
+
+- **Dependencies with a `"sigx-zero"` field are built in by default**, packages you only test with
+  included. Pass `ecosystem: false` to `runStandardBuild`, or `exclude: ['<package>']`.
+- **Spacing off the ramp is an error.** Use a step of `--space-*`, or arithmetic over one. A
+  literal that equals a step is a warning.
+- **`variants: []` means "no variant axis"**, as `sizes: []` does. It was an error.
+- **A misspelled CSS property is an error**, and so is a `defaultLight` / `defaultDark` pair whose
+  schemes don't match their names.
+- **`report.json` is `reportVersion: 2`**, with a `score` section added.
+- **The lynx class grammar is version 2.** Upgrade the Lynx runtime together with the stylesheets.
+- **`extendDesignSystem`** replaces a deep merge into a skin's internals. See
+  [Extending a design system](/zero/docs/extending/).
+
+### Checklist
+
+1. Bump `sigx`, then every `@sigx/zero*` package to the same version.
+2. Fix the compile errors: `options` → `items` (with `itemValue`), the renames, refused `role` and
+   `id` props, `ControllableState` objects.
+3. Fix what the compiler can't see: `null` for an empty Select or Combobox, a `string` from a
+   single ToggleGroup, `select[data-part="hidden-input"]` in selectors.
+4. Rebuild your design system and read `sigx zero:audit`.
+5. Delete the code zero now covers.

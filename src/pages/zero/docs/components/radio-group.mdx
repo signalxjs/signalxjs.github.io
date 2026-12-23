@@ -49,6 +49,32 @@ const Plan = component(({ signal }) => {
 [Models](/zero/docs/models/). Each item's default slot is its label text; with no children
 the `item-label` part is not rendered.
 
+### Items as data
+
+```tsx
+import { component } from 'sigx';
+import { RadioGroup } from '@sigx/zero/radio-group';
+
+const plans = [
+    { id: 'free', label: 'Free' },
+    { id: 'pro', label: 'Pro' },
+    { id: 'team', label: 'Team', disabled: true },
+];
+
+const PlanPicker = component(({ signal }) => {
+    const state = signal({ plan: 'free' });
+
+    return () => <RadioGroup.Root items={plans} model={() => state.plan} name="plan" aria-label="Plan" />;
+});
+```
+
+With `items` and no children, the root renders one radio per item. The model stays the posted
+string: `itemKey` says which one (default: the item's `value` or `id`, or a primitive item
+itself), `itemLabel` its text (default: `label`, else the key) and `itemDisabled` whether it can
+be picked (default: `item.disabled === true`). The `item` slot replaces a label's content.
+`items` may be `undefined` while a list loads. Children win entirely when both are given, and an
+item keyed `''` throws, because the empty string selects nothing.
+
 ### Horizontal
 
 ```tsx
@@ -76,8 +102,8 @@ whatever the orientation.
 </Field.Root>
 ```
 
-Inside a [`Field.Root`](/zero/docs/components/field/) the group's `disabled`, `invalid` and
-`required` each derive as the group's own prop or the field's, and the root points its
+Inside a [`Field.Root`](/zero/docs/components/field/) the group's `disabled`, `invalid`,
+`required` and `readonly` each derive as the group's own prop or the field's, and the root points its
 `aria-labelledby` at the field's label id and its `aria-describedby` at the description and
 error. A group has no single control for a `<label for>` to name, so the field labels the
 group itself; `RadioGroup.Label` is the standalone equivalent.
@@ -86,10 +112,10 @@ group itself; `RadioGroup.Label` is the standalone equivalent.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required` | `role="radiogroup"`, `data-orientation`. Carries the variant axes. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly` | `role="radiogroup"`, `data-orientation`. Carries the variant axes. |
 | `label` | `div` | — | `disabled`, `invalid`, `required` | The group's caption. Inside `root`. |
-| `item` | `label` | `checked` \| `unchecked` | `disabled`, `focus-visible` | The label row of one option; the pointer target. Inside `root`. |
-| `item-control` | `span` | `checked` \| `unchecked` | `disabled`, `focus-visible`, `pressed`, `press-animating` | The circle a design system paints. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `item`. |
+| `item` | `label` | `checked` \| `unchecked` | `disabled`, `focus-visible`, `invalid`, `readonly` | The label row of one option; the pointer target. Inside `root`. |
+| `item-control` | `span` | `checked` \| `unchecked` | `disabled`, `focus-visible`, `invalid`, `readonly`, `pressed`, `press-animating` | The circle a design system paints. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `item`. |
 | `item-indicator` | `span` | `checked` \| `unchecked` | — | Empty; the design system draws the dot. Inside `item-control`. |
 | `item-label` | `span` | `checked` \| `unchecked` | `disabled` | The option text; rendered only when the item's default slot is given. Inside `item`. |
 | `hidden-input` | `input` | — | — | The native radio, visually hidden and focusable; carries the shared `name`, the item's `value`, `required` and `aria-invalid`. Inside `item`. |
@@ -100,9 +126,10 @@ real, styleable part: the native radios render so the group posts pre-hydration,
 an inline clip rather than `display: none` so they stay focusable. See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
-`invalid` is a fact about the group, not an option: it renders on the `root` and `label`
-only, and no item part declares it — an item cannot be wrong on its own. `disabled` is both:
-the group's flag reaches every item, and an item's own `disabled` applies to just that one.
+`invalid` and `readonly` are facts about the group, not about one option: no item has a prop
+for them. Both still reach `item` and `item-control`, the box a design system paints.
+`disabled` is both: the group's flag reaches every item, and an item's own `disabled` applies to
+just that one.
 Press feedback is cross-element: a press anywhere in the item's label row, or Space on its
 hidden input, lands on the `item-control`, with the `--press-*` coordinates computed against
 its rect.
@@ -114,11 +141,17 @@ its rect.
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | — | Two-way binding of the selected item's `value`. |
-| `defaultValue` | `string` | `''` | Initial value when uncontrolled; the empty string selects nothing. |
+| `defaultValue` | `string` | `''` | Initial value when uncontrolled, and what a form reset restores; the empty string selects nothing. |
 | `valueChange` | event `(value: string)` | — | Fires whenever the selection changes. |
+| `items` | `ReadonlyArray<T> \| undefined` | — | One radio per item, when there are no children. |
+| `itemKey` / `itemLabel` | `(item: T) => string` | see [above](#items-as-data) | The item's posted value, and its text. |
+| `itemDisabled` | `(item: T) => boolean` | `item.disabled === true` | Whether the item can be picked. |
+| `item` slot | `{ item: T }` | the label | Content of a generated item's label. |
 | `name` | `string` | generated | The shared form name on every hidden input; an SSR-safe id when unset. |
 | `required` | `boolean` | `false` | Renders `required` on every hidden input and `data-required` on root and label; a wrapping Field's `required` also applies. |
-| `invalid` | `boolean` | `false` | Renders `aria-invalid` on every hidden input and `data-invalid` on root and label; a wrapping Field's `invalid` also applies. |
+| `invalid` | `boolean` | `false` | Renders `aria-invalid` on every hidden input and `data-invalid` on root, label, item and item-control; a wrapping Field's `invalid` also applies. |
+| `readonly` | `boolean` | `false` | The radios stay focusable, but no click and no key changes the value; renders `data-readonly`. A wrapping Field's `readonly` also applies. |
+| `form` | `string` | — | Associates the radios with a `<form>` by id. |
 | `disabled` | `boolean` | `false` | Disables every item; renders `data-disabled` on root, label and each item; a wrapping Field's `disabled` also applies. |
 | `orientation` | `'horizontal' \| 'vertical'` | `'vertical'` | Layout direction; rendered as `data-orientation`. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |

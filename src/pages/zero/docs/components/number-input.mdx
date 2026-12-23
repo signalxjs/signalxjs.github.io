@@ -62,7 +62,7 @@ value — and from empty, the first step lands on `min` (or `0`), not one step p
 ### Range, step and clamping
 
 ```tsx
-<NumberInput.Root model={() => state.price} min={0} step={0.05} clampOnBlur={false}>
+<NumberInput.Root model={() => state.price} min={0} step={0.05} clampOnBlur={false} />
 ```
 
 `step` is coerced to a positive finite number (anything else steps by `1`). A value outside
@@ -77,7 +77,7 @@ Home and End jump to the documented bound itself, even when `max` sits off the s
     model={() => state.amount}
     format={(v) => v.toFixed(2)}
     parse={(t) => { const n = Number(t.replace(',', '.')); return Number.isFinite(n) ? n : null; }}
->
+/>
 ```
 
 `format` renders the committed value in the visible input; `parse` turns typed text into a
@@ -88,7 +88,7 @@ number, returning `null` for "not a number". The default parser accepts decimal 
 ### Wheel stepping
 
 ```tsx
-<NumberInput.Root model={() => state.qty} allowWheel>
+<NumberInput.Root model={() => state.qty} allowWheel />
 ```
 
 Off by default. When on, the wheel steps the value only while the input has focus, so a
@@ -98,9 +98,9 @@ wheel over an unfocused field keeps scrolling the page.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly` | Carries the variant axes. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly`, `placeholder` | Carries the variant axes. |
 | `label` | `label` | — | `disabled`, `invalid`, `required` | `for` the input's id. Inside `root`. |
-| `control` | `div` | — | `disabled`, `invalid`, `readonly`, `focus-visible` | The field chrome wrapping input and triggers; the ring and invalid tint draw here. Inside `root`. |
+| `control` | `div` | — | `disabled`, `invalid`, `readonly`, `focus-visible`, `placeholder` | The field chrome wrapping input and triggers; the ring and invalid tint draw here. Inside `root`. |
 | `input` | `input` | — | `disabled`, `invalid`, `required`, `readonly`, `focus-visible` | `type="text"`, `inputmode="decimal"`, `role="spinbutton"`, `aria-valuemin` / `aria-valuemax` / `aria-valuenow` / `aria-valuetext`. Inside `control`. |
 | `increment-trigger` | `button` | — | `disabled`, `pressed`, `press-animating` | `tabIndex=-1`, `aria-controls` the input. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). `asChild`. Inside `control`. |
 | `decrement-trigger` | `button` | — | `disabled`, `pressed`, `press-animating` | As the increment trigger. `asChild`. Inside `control`. |
@@ -113,6 +113,9 @@ where the pointer left off. A trigger is disabled at its bound (`data-disabled` 
 value is already at `max` or `min`), and while `disabled` or `readonly`. See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
+`root` and `control` carry `data-placeholder` while the field is empty, for a floating label to
+read. It follows the text in the field, so a draft being typed already clears it.
+
 While a draft is being typed, `aria-valuenow` is withheld and the draft text rides
 `aria-valuetext` alone, so a screen reader never hears two different numbers.
 
@@ -123,7 +126,7 @@ While a draft is being typed, `aria-valuenow` is withheld and the draft text rid
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `model` | `number \| null` | — | Two-way binding of the committed value; `null` is empty. |
-| `defaultValue` | `number` | `null` | Initial value when uncontrolled. |
+| `defaultValue` | `number \| null` | `null` | Initial value when uncontrolled, and what a form reset restores. |
 | `valueChange` | event `(value: number \| null)` | — | Fires whenever the committed value changes. |
 | `min` | `number` | — | Lower bound; also the anchor of the step grid. |
 | `max` | `number` | — | Upper bound. |
@@ -133,9 +136,10 @@ While a draft is being typed, `aria-valuenow` is withheld and the draft text rid
 | `format` | `(value: number) => string` | `String` | Display formatting for the committed value. |
 | `parse` | `(text: string) => number \| null` | lenient decimal | Parse typed text; return `null` for "not a number". |
 | `name` | `string` | — | Form field name; renders the `hidden-input` part. |
+| `form` | `string` | — | Associates the field with a `<form>` by id. |
 | `required` | `boolean` | `false` | Renders `required` and `data-required`; a wrapping Field's `required` also applies. |
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid`; a wrapping Field's `invalid` and an out-of-range value also apply. |
-| `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`; stepping is off. |
+| `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`; stepping is off. A wrapping Field's `readonly` also applies. |
 | `disabled` | `boolean` | `false` | Renders `disabled` and `data-disabled`; a wrapping Field's `disabled` also applies. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |

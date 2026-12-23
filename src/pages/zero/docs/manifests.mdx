@@ -22,7 +22,7 @@ registry a design system is written against and the file a generator reads first
 ```json
 {
   "$schema": "https://signalxjs.github.io/zero/schemas/manifest.schema.json",
-  "zeroVersion": "0.2.0-beta.1",
+  "zeroVersion": "0.18.0",
   "attributeSpec": { "scope": "data-scope", "part": "data-part", "state": "data-state",
                      "flagForm": "presence (data-<flag>=\"\"), never \"false\"",
                      "flagVocabulary": ["disabled", "highlighted", "…"],
@@ -36,7 +36,9 @@ registry a design system is written against and the file a generator reads first
   "components": [ { "scope": "tabs", "orientation": true, "parts": [ { "name": "tab", "element": "button", "parent": "list",
                     "states": ["active", "inactive"], "flags": ["disabled", "focus-visible", "pressed", "press-animating"],
                     "tokens": ["color", "radius-field", "size", "text"], "asChild": true,
-                    "selectors": { "active": "[data-state=\"active\"]", "disabled": "[data-disabled]" } } ] } ]
+                    "selectors": { "active": "[data-state=\"active\"]", "disabled": "[data-disabled]" } } ],
+                    "models": [ { "concept": "value", "type": "string",
+                                  "default": "defaultValue", "change": "valueChange" } ] } ]
 }
 ```
 
@@ -48,7 +50,11 @@ registry a design system is written against and the file a generator reads first
   their prefix, path, recommended keys, syntax and description, and the recommended sizes.
 - `components` — an **array** of `anatomy.toJSON()` snapshots. Each part carries `element`,
   `parent`, `states`, `flags`, `placements`, `hiddenIn`, `pseudo`, `asChild`, its token
-  hints, and ready-made per-state selector fragments.
+  hints, and ready-made per-state selector fragments. `models` lists what `model` binds: each
+  entry has the `type`, the `default` prop and the `change` event, with `name` for a named model
+  (`open` on Select), `member` when a part other than the root carries it, and `multiple` and
+  `formControl` where they apply. A generator can write a two-way binding from it without reading
+  the types.
 
 There is no `manifestVersion`: a contract change ships a new zero version and a new schema.
 A copy of every shipped `manifest.json` is what a design-system build validates against
@@ -63,10 +69,10 @@ governed by `ds-manifest.schema.json`:
 {
   "$schema": "https://signalxjs.github.io/zero/schemas/ds-manifest.schema.json",
   "manifestVersion": 1,
-  "zeroVersion": "0.2.0-beta.1",
+  "zeroVersion": "0.18.0",
   "name": "basic",
   "themes": [ { "name": "basic", "colorScheme": "light", "pair": "basic-dark", "swatch": { "primary": "oklch(…)" } } ],
-  "tokens": { "roles": {}, "sizes": [], "variants": [], "axes": {}, "modifiers": [], "scopes": {},
+  "tokens": { "roles": {}, "sizes": [], "variants": [], "variantsDeclared": false, "axes": {}, "modifiers": [], "scopes": {},
               "custom": {}, "breakpoints": {}, "system": {}, "systemDark": {}, "properties": ["--border", "--color-accent", "…"] },
   "components": { "button": { "color": ["primary", "…"], "size": ["xs", "…"], "variant": ["solid", "outline", "soft", "ghost"],
                               "axes": {}, "mods": [], "defaults": { "color": "primary", "variant": "solid", "size": "md" },
@@ -81,6 +87,8 @@ governed by `ds-manifest.schema.json`:
 - `themes` carry each theme's name, scheme, pair and derived swatch.
 - `tokens` carries the whole declaration plus `properties` — every custom property the
   compiled `tokens.css` actually emits, read back off the stylesheet so it cannot drift.
+  `variantsDeclared` tells an empty `variants` that means "no variant axis" (`true`) from one
+  that was never declared (`false`).
 - `components` is a **record**, scope → the harvested `CompiledComponentAxes`: what the
   recipes actually wire per axis (values, custom axes, mods, defaults), plus `offered` when
   the scope restricts something in `tokens.scopes`. The array/record asymmetry is the
@@ -109,7 +117,7 @@ and a generated `./components` module imports them from their owning package. Se
 ## The report
 
 `dist/report.json` is the coverage report `zero:validate --report-json` prints, declared
-against `report.schema.json` (`reportVersion: 1`). See
+against `report.schema.json` (`reportVersion: 2`). See
 [Validate and build](/zero/docs/validate-and-build/#the-coverage-report).
 
 ## The JSON Schemas
@@ -125,6 +133,7 @@ The kit ships JSON Schemas (draft 2020-12) for every authoring surface in its
 | `manifest.schema.json` | the `@sigx/zero` anatomy manifest |
 | `ds-manifest.schema.json` | a compiled design system's `dist/manifest.json` |
 | `report.schema.json` | the coverage report |
+| `audit.schema.json` | the audit's findings, `dist/audit.json` |
 | `fragment.schema.json` | an ecosystem manifest fragment |
 | `lynx-manifest.schema.json` | a compiled design system's `dist/lynx/manifest.json` |
 

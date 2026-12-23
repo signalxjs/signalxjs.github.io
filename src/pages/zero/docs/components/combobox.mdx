@@ -1,6 +1,6 @@
 ---
 title: "Combobox"
-description: "The @sigx/zero Combobox component — an editable text input over a filtered listbox on the APG editable combobox pattern, with three named models (value, inputValue, open) and consumer-owned filtering."
+description: "The @sigx/zero Combobox component — a text input over a listbox on the APG editable combobox pattern: items as data with filtering built in, three models (value, inputValue, open), tags, free text, and a real hidden select for forms."
 layout: docs
 category: ["Components", "Form controls"]
 order: 310
@@ -8,11 +8,11 @@ order: 310
 
 # Combobox
 
-<p class="lede">An editable text input over a filtered listbox: the WAI-ARIA editable combobox
-pattern. Focus stays in a real `<input role="combobox">`, the highlighted option is conveyed
-through `aria-activedescendant`, and the items are JSX children you filter yourself — zero
-registers, highlights and selects them, and prunes a highlight whose item unmounts
-mid-typing.</p>
+<p class="lede">A text input over a listbox: the WAI-ARIA editable combobox pattern. Pass your
+data as `items` and the list narrows as you type, or write the options yourself and decide
+what is shown. Focus stays in a real `<input role="combobox">`, the highlighted option is
+conveyed through `aria-activedescendant`, and a visually hidden `<select>` posts the
+value.</p>
 
 ## Import
 
@@ -21,11 +21,125 @@ import { Combobox } from '@sigx/zero/combobox';
 ```
 
 `Combobox` is a compound: `Combobox.Root`, `Combobox.Control`, `Combobox.Input`,
-`Combobox.Trigger`, `Combobox.Popup`, `Combobox.Group`, `Combobox.GroupLabel`,
-`Combobox.Item`, `Combobox.Empty`. It is also re-exported from the `@sigx/zero` root,
-together with `comboboxAnatomy`, `useComboboxContext` and `useComboboxGroupContext`.
+`Combobox.Trigger`, `Combobox.ClearTrigger`, `Combobox.Popup`, `Combobox.Group`,
+`Combobox.GroupLabel`, `Combobox.Item`, `Combobox.Separator`, `Combobox.Empty`,
+`Combobox.Loading`, `Combobox.Tags`, `Combobox.Tag`, `Combobox.TagLabel` and
+`Combobox.TagRemove`. It is also re-exported from the `@sigx/zero` root, together with
+`comboboxAnatomy`, `useComboboxContext`, `useComboboxGroupContext` and
+`useComboboxTagContext`.
 
 ## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Combobox } from '@sigx/zero/combobox';
+import { Field } from '@sigx/zero/field';
+
+const fruits = ['Apple', 'Banana', 'Cherry', 'Lime'];
+
+const FruitSearch = component(({ signal }) => {
+    const state = signal({ fruit: null as string | null });
+
+    return () => (
+        <Field.Root>
+            <Field.Label>Fruit</Field.Label>
+            <Combobox.Root
+                items={fruits}
+                model={() => state.fruit}
+                placeholder="Search fruit…"
+                emptyText="No fruit found"
+                name="fruit"
+            />
+        </Field.Root>
+    );
+});
+```
+
+With `items` and no children, the root renders the whole composition: a control with the input
+and a trigger button, and a popup with the options. Typing shows the items whose label contains
+the text, in any case, and `emptyText` when none does. Picking one writes it to the model and
+fills the input with its label. Leaving the field with text that names no choice puts the label
+of the current choice back, so the input always shows what the form posts.
+
+`model={() => state.fruit}` binds the selection both ways, and **nothing selected is `null`**.
+Leave the model off and pass `defaultValue` to keep the state inside the component;
+`valueChange` fires either way.
+
+### Items that are objects
+
+```tsx
+import { component } from 'sigx';
+import { Combobox } from '@sigx/zero/combobox';
+
+interface Person { id: string; name: string; team: string }
+
+const people: Person[] = [
+    { id: '1', name: 'Ada', team: 'Compilers' },
+    { id: '2', name: 'Grace', team: 'Compilers' },
+    { id: '3', name: 'Linus', team: 'Kernel' },
+];
+
+const Assignee = component(({ signal }) => {
+    const state = signal({ person: null as Person | null });
+
+    return () => (
+        <Combobox.Root
+            items={people}
+            itemLabel={(p) => p.name}
+            itemGroup={(p) => p.team}
+            model={() => state.person}
+            placeholder="Assign to…"
+        />
+    );
+});
+```
+
+The accessors are Select's: `itemKey`, `itemLabel`, `itemDisabled`, `itemGroup`, and
+`itemValue` to hold an id instead of the item. The `item` slot replaces a generated option's
+content, and `items` may be `undefined` while a list loads. See
+[Select](/zero/docs/components/select/#items-that-are-objects) for each of them.
+
+### Filtering
+
+| You pass | What is shown |
+|---|---|
+| nothing | Items whose label contains the text, ignoring case. |
+| `filter={(item, query) => boolean}` | Items your function accepts. |
+| `filter={false}` | Every item. For a list the server filters. |
+
+A list that comes from the server binds the text and turns the filter off:
+
+```tsx
+<Combobox.Root
+    items={results.data}
+    filter={false}
+    itemKey={(c) => c.id}
+    itemLabel={(c) => c.name}
+    model={() => state.city}
+    model:inputValue={() => state.query}
+    loading={results.loading}
+    loadingText="Searching…"
+    emptyText="No city found"
+/>
+```
+
+`loading` marks the listbox busy, shows `loadingText` and holds `emptyText` back: a list that
+has not arrived is not an empty one.
+
+### Named models
+
+Combobox has three pieces of controllable state, each a model:
+
+| Model | Type | Uncontrolled default | Change event |
+|---|---|---|---|
+| `model` | the selection, see [Props](#comboboxroot) | `defaultValue` | `valueChange` |
+| `model:inputValue` | `string` | `defaultInputValue` | `inputValueChange` |
+| `model:open` | `boolean` | `defaultOpen` | `openChange` |
+
+The unnamed `model` is the essential value — what the form posts. Any of the three may be left
+uncontrolled. See [Models](/zero/docs/models/).
+
+### Writing the options by hand
 
 ```tsx
 import { component } from 'sigx';
@@ -47,97 +161,60 @@ const FruitSearch = component(({ signal }) => {
                 {matches().map((f) => (
                     <Combobox.Item value={f} key={f}>{f}</Combobox.Item>
                 ))}
-                {matches().length === 0 ? <Combobox.Empty>No fruit found</Combobox.Empty> : null}
+                <Combobox.Empty>No fruit found</Combobox.Empty>
             </Combobox.Popup>
         </Combobox.Root>
     );
 });
 ```
 
-Filtering is yours: bind `model:inputValue` (or listen to `inputValueChange`), render only
-the items that match, and render `Combobox.Empty` yourself when nothing does. Zero owns no
-emptiness logic. Selecting an item writes its `value` to the model and fills the input with
-the item's text; an external value write (a form reset, server data) reflects into the input
-once the matching item is known.
+Without `items` the model is a `string`, `''` for nothing selected (a `string[]` under
+`multiple`), and what you render is what is shown: bind `model:inputValue` and render the items
+that match. Or set `filterItems` and render them all; each item is then matched by its label.
+`Combobox.Empty` renders its content only while no option is shown.
 
-### Named models
+`Combobox.Group` and `Combobox.GroupLabel` group options exactly as in
+[Select](/zero/docs/components/select/#writing-the-options-by-hand). Children win entirely when
+both are given: `items` is ignored, never merged.
 
-Combobox has three pieces of controllable state, each a model:
-
-| Model | Type | Uncontrolled default | Change event |
-|---|---|---|---|
-| `model` | `string` | `defaultValue` | `valueChange` |
-| `model:inputValue` | `string` | `defaultInputValue` | `inputValueChange` |
-| `model:open` | `boolean` | `defaultOpen` | `openChange` |
-
-The unnamed `model` is the essential value — what the hidden input posts. Every additional
-piece of state is a named model, bound as `model:<name>` in JSX, with the same
-`default<Name>` + `<name>Change` companions. Any of the three may be left uncontrolled. See
-[Models](/zero/docs/models/).
-
-### Option groups
+### Several selections, and values the list does not hold
 
 ```tsx
-<Combobox.Popup>
-    <Combobox.Group>
-        <Combobox.GroupLabel>Citrus</Combobox.GroupLabel>
-        <Combobox.Item value="lime">Lime</Combobox.Item>
-    </Combobox.Group>
-</Combobox.Popup>
+import { component } from 'sigx';
+import { Combobox } from '@sigx/zero/combobox';
+import { Field } from '@sigx/zero/field';
+
+const tools = ['search', 'shell', 'browser'];
+
+const ToolPicker = component(({ signal }) => {
+    const state = signal({ tools: ['search', 'shell'] as string[] });
+
+    return () => (
+        <Field.Root>
+            <Field.Label>Tools</Field.Label>
+            <Combobox.Root
+                items={tools}
+                multiple
+                allowCustom
+                model={() => state.tools}
+                name="tools"
+                placeholder="Add a tool…"
+                emptyText="Press Enter to add it"
+            />
+        </Field.Root>
+    );
+});
 ```
 
-`Combobox.Group` renders `role="group"` inside the listbox, named by its `GroupLabel` through
-`aria-labelledby` while one is rendered — exactly as in
-[Select](/zero/docs/components/select/). Your filter renders or omits whole groups.
+Under `multiple` the model is an array. Picking an option toggles it, clears the text and keeps
+the popup open. A root with `items` renders one `Combobox.Tag` per chosen value, in selection
+order, before the input: its label, and a `Combobox.TagRemove` button for the pointer. The
+keyboard reaches the tags from the input, with the arrow keys or Backspace — see
+[Keyboard](#keyboard). A tag keeps its label after a filtered item unmounts.
 
-### The options sugar
-
-```tsx
-<Field.Root>
-    <Field.Label>Fruit</Field.Label>
-    <Combobox.Root
-        model={() => state.fruit}
-        model:inputValue={() => state.query}
-        options={matches().map((f) => ({ value: f }))}
-    />
-</Field.Root>
-```
-
-With no slot children, `options` renders the default composition — `Control(Input, Trigger)`
-and a `Popup` with an `Item` per entry and a `Group` + `GroupLabel` per distinct `group` in
-first-appearance order, `label` defaulting to `value` — through the same anatomy. It is
-rendering sugar only: filtering stays yours, so bind `model:inputValue` and pass an
-already-narrowed array. Slot children win entirely when both are given. Name an
-options-driven Combobox through a [Field](/zero/docs/components/field/) — its label lands on
-the generated input via the control id.
-
-### Tags, and values the list does not hold
-
-```tsx
-<Field.Root>
-    <Field.Label>Tools</Field.Label>
-    <Combobox.Root
-        items={tools}
-        multiple
-        allowCustom
-        defaultValue={['search', 'shell']}
-        name="tools"
-        placeholder="Add a tool…"
-        emptyText="Press Enter to add it"
-    />
-</Field.Root>
-```
-
-Under `multiple`, the data expansion (a root with `items` and no children) renders one
-`Combobox.Tag` per chosen value, in selection order, in the control before the input. A tag's
-default content is a `Combobox.TagLabel` and a `Combobox.TagRemove` — a real `<button>` in the
-tab order, named `Remove <label>`, which hands focus back to the input. **Backspace on an
-empty input removes the last value**, so the remove buttons are how a keyboard user reaches
-any other tag. A tag keeps its label after a consumer-filtered item unmounts.
-
-The root's `tag` slot replaces a tag's content — for a per-tag control such as a mode
-select. It receives `{ value, label, item }`, where `item` is the data item (`undefined` for a
-custom value):
+The root's `tag` slot replaces a tag's content — for a per-tag control such as a mode select.
+It receives `{ value, label, item }`, where `item` is the data item (`undefined` for a custom
+value):
 
 ```tsx
 <Combobox.Root items={tools} multiple slots={{
@@ -151,43 +228,61 @@ custom value):
 }} />
 ```
 
-A hand-written root places the tags itself: `Combobox.Tags` inside `Combobox.Control`
-renders one `Combobox.Tag value={key}` per chosen value (its default slot takes the same
+A hand-written root places the tags itself: `Combobox.Tags` inside `Combobox.Control` renders
+one `Combobox.Tag value={key}` per chosen value (its default slot takes the same
 `{ value, label, item }`), or write individual `Combobox.Tag`s.
 
 **`allowCustom`** commits the typed text on Enter while no option is highlighted. A chosen
 value, or an option whose label the text names (case-insensitively), wins; otherwise the
-trimmed text itself becomes the value. Under `multiple` it adds a tag and clears the input;
-in single mode it sets the value and closes. A custom value posts through the hidden
-`<select>` like any other — data mode posts chosen values the `items` do not hold. The
-overloads type `allowCustom` only for a string model: hand-written items, string items, or a
-string `itemValue`.
+trimmed text itself becomes the value. Under `multiple` it adds a tag and clears the input; in
+single mode it sets the value and closes. A custom value posts like any other. `allowCustom` is
+typed for string models only: hand-written items, string items, or an `itemValue` that returns a
+string.
+
+### In a form
+
+With a `name`, the root renders a real, visually hidden `<select>` with the selection in it, so
+the control posts like a native one — one field, or one per selection under `multiple`.
+`required` is a constraint the browser checks, and focus lands on the input when it fails. A
+disabled combobox does not post, `form="id"` associates it with a form elsewhere on the page,
+and the form's `reset()` restores `defaultValue`. `disabled`, `invalid`, `required` and
+`readonly` are each the prop or the [Field](/zero/docs/components/field/)'s.
+
+### The empty flag
+
+`root` and `control` carry `data-placeholder` while the combobox is empty: no text in the input
+and nothing chosen. It is the flag Select uses for "nothing selected", and what a floating label
+reads. The `<input>` itself does not carry it.
 
 ## Anatomy
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required` | Carries the variant axes. |
-| `control` | `div` | `open` \| `closed` | `disabled`, `invalid`, `focus-visible` | The field chrome wrapping input + trigger; mirrors the input's focus so the ring draws on the box. Inside `root`. |
-| `input` | `input` | `open` \| `closed` | `disabled`, `invalid`, `required`, `readonly`, `focus-visible` | `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`. Inside `control`. |
-| `tag` | `span` | — | `disabled` | One chosen value under `multiple`. Inside `control`, before the input. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly`, `placeholder` | Carries the variant axes. |
+| `control` | `div` | `open` \| `closed` | `disabled`, `invalid`, `focus-visible`, `placeholder` | The field chrome wrapping input + trigger; mirrors the input's focus so the ring draws on the box. Inside `root`. |
+| `input` | `input` | `open` \| `closed` | `disabled`, `invalid`, `required`, `readonly`, `focus-visible` | `role="combobox"`, `aria-autocomplete="list"` (`both` under `inlineComplete`), `aria-expanded`, `aria-controls`, `aria-activedescendant`. Inside `control`. |
+| `tag` | `span` | — | `disabled`, `focus-visible` | One chosen value under `multiple`. `tabIndex=-1`, reached with the arrow keys. Inside `control`, before the input. |
 | `tag-label` | `span` | — | — | The tag's text. Inside `tag`. |
-| `tag-remove` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-label` `Remove <label>`; removes the value and returns focus to the input. Inside `tag`. |
+| `tag-remove` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | `tabIndex=-1`, `aria-label` `Remove <label>`; removes the value and returns focus to the input. Inside `tag`. |
 | `trigger` | `button` | `open` \| `closed` | `disabled`, `pressed`, `press-animating`, `focus-visible` | `tabIndex=-1`, `aria-label`, `aria-expanded`, `aria-controls`. A pointer affordance. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). `asChild`. |
+| `clear-trigger` | `button` | — | — | Rendered while there is a value or text to clear. Inside `control`. |
 | `popup` | `div` | `open` \| `closed` | — | `role="listbox"`, `popover="manual"`, `aria-labelledby` the input. `data-placement` on every placement. |
 | `group` | `div` | — | — | `role="group"`, `aria-labelledby` its label while one is rendered. Inside `popup`. |
 | `group-label` | `div` | — | — | No role — it stays in the accessibility tree to name the group. Inside `group`. |
+| `group-heading` | `div` | — | — | A group's heading as a row of a windowed list (`virtual`). `aria-hidden`. Inside `popup`. |
 | `item` | `div` | — | `selected`, `highlighted`, `disabled`, `pressed`, `press-animating` | `role="option"`, `aria-selected`, `aria-disabled`. Pointer-only press feedback. `asChild`. |
-| `item-indicator` | `span` | — | `selected` | `aria-hidden`; rendered inside the selected item only. |
-| `empty` | `div` | — | — | `role="presentation"`; rendered by the consumer when the filtered list is empty. Inside `popup`. |
-| `hidden-input` | `input` | — | — | `type="hidden"`, carries `name` and the selected value for form posts. |
+| `item-indicator` | `span` | — | `selected` | `aria-hidden`; rendered inside a selected item only. |
+| `separator` | `div` | — | — | `role="separator"`, `aria-hidden`. Inside `popup`. |
+| `spacer` | `div` | — | — | Stands in for the rows a windowed list does not render. Inside `popup`. |
+| `empty` | `div` | — | — | `role="presentation"`; rendered while no option is shown and the list is not loading. Inside `popup`. |
+| `loading` | `div` | — | — | `role="presentation"`; rendered while `loading`. Inside `popup`. |
+| `hidden-input` | `select` | — | — | The posted value: a real, visually hidden `<select>`, `multiple` under `multiple`. Rendered only while `name` is set. |
 
 Every part carries `data-scope="combobox"` and `data-part="<part>"`. The **root** is the
-carrier part for the variant axes. The input carries no `data-placeholder` flag — it is a
-real text input, so `:placeholder-shown` is the selector. The popup is `popover="manual"`
-plus zero's [dismiss layer](/zero/docs/behaviors/): native `auto` light dismiss would close
-the list on a caret click in the input, so dismissal is outside-press only, with Escape owned
-by the input's key handler. It is positioned against the control through the
+carrier part for the variant axes. The popup is `popover="manual"` plus zero's
+[dismiss layer](/zero/docs/behaviors/#dismissal): native `auto` light dismiss would close the
+list on a caret click in the input, so dismissal is outside-press only, with Escape owned by the
+input's key handler. It is positioned against the control through the
 [positioning behavior](/zero/docs/behaviors/#positioning). See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
@@ -195,31 +290,59 @@ by the input's key handler. It is positioned against the control through the
 
 ### `Combobox.Root`
 
+What `model`, `defaultValue` and `valueChange` carry follows the other props:
+
+| | Single | `multiple` |
+|---|---|---|
+| `items` | `T \| null` | `T[]` |
+| `items` + `itemValue` | `V \| null` | `V[]` |
+| hand-written items | `string` (`''` is nothing) | `string[]` |
+
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `model` | `string` | — | Two-way binding of the selected item's `value`. |
-| `defaultValue` | `string` | `''` | Initial value when uncontrolled. |
-| `valueChange` | event `(value: string)` | — | Fires whenever the selection changes. |
+| `model` | see above | — | Two-way binding of the selection. |
+| `defaultValue` | the model's type | nothing selected | Initial selection when uncontrolled, and what a form reset restores. |
+| `valueChange` | event | — | Fires whenever the selection changes. |
 | `model:inputValue` | `string` | — | Two-way binding of the input's text. |
 | `defaultInputValue` | `string` | `''` | Initial text when uncontrolled. |
 | `inputValueChange` | event `(value: string)` | — | Fires on every keystroke and on selection. |
 | `model:open` | `boolean` | — | Two-way binding of the popup's open state. |
 | `defaultOpen` | `boolean` | `false` | Initial open state when uncontrolled. |
 | `openChange` | event `(open: boolean)` | — | Fires whenever the popup opens or closes. |
+| `items` | `ReadonlyArray<T> \| undefined` | — | The options as data. Renders the default composition when there are no children. |
+| `itemKey` / `itemLabel` | `(item: T) => string` | see [Select](/zero/docs/components/select/#items-that-are-objects) | The item's identity, and its text. |
+| `itemDisabled` | `(item: T) => boolean` | `item.disabled === true` | Whether the option can be picked. |
+| `itemGroup` | `(item: T) => string \| undefined` | — | The group the option belongs to. |
+| `itemValue` | `(item: T) => V` | the item | What the model holds. |
+| `filter` | `false \| (item: T, query: string) => boolean` | the label contains the text | Which items are shown. Under `filterItems` the function receives an item's label. |
+| `filterItems` | `boolean` | `false` | Filter hand-written items by their label. |
+| `multiple` | `boolean` | `false` | Several selections; the model is an array. |
+| `allowCustom` | `boolean` | `false` | Enter commits text the list does not hold. String models only. |
+| `autoHighlight` | `boolean` | `false` | Typing highlights the first match, so Enter picks it. |
+| `inlineComplete` | `boolean` | `false` | Typing completes the text to the first option that starts with it. Single mode. |
+| `openOnClick` | `boolean` | `false` | A click on the input opens the popup. |
 | `placeholder` | `string` | — | The input's placeholder; `Combobox.Input`'s own prop wins. |
-| `name` | `string` | — | Form field name, rendered on the hidden input. |
-| `required` | `boolean` | `false` | Renders `required` and `data-required` on the input. |
+| `emptyText` | `string` | — | With `items`: shown in the popup while nothing matches. |
+| `loading` / `loadingText` | `boolean` / `string` | `false` / — | The list is still arriving, and what the popup says meanwhile. |
+| `clearable` | `boolean` | `false` | With `items`: render a clear button before the trigger. By hand, write `Combobox.ClearTrigger`. |
+| `name` | `string` | — | Form field name; renders the `hidden-input` part. |
+| `form` | `string` | — | Associates the hidden select with a `<form>` by id. |
+| `required` | `boolean` | `false` | A constraint on the hidden select; renders `data-required`. |
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid`. |
-| `readonly` | `boolean` | `false` | The input is `readOnly`; keys and the trigger do nothing. |
-| `disabled` | `boolean` | `false` | Inert; renders `data-disabled`. |
+| `readonly` | `boolean` | `false` | The input is `readOnly`; no key and no button changes the value. |
+| `disabled` | `boolean` | `false` | Inert; renders `data-disabled`. Never posts. |
+| `trigger` | `string \| RegExp` | — | Trigger mode: complete a token such as `@name` inside the `Textarea` or `Input` you put in the root. Used with `anchor`, `itemInsert` and the `insert` event. |
 | `placement` | `Placement` | `'bottom-start'` | Preferred popup side and alignment. |
+| `collisionPadding` | `number` | `8` | Space, in px, the popup keeps from the viewport's edges. |
+| `alignOffset` | `number` | `0` | Offset, in px, along the control from a `-start` / `-end` alignment. |
 | `positionStrategy` | `PositionStrategy` | fixed positioning | How the popup is placed against the control. |
-| `options` | `ReadonlyArray<OptionInput>` | — | `{ value, label?, disabled?, group? }[]`; renders the default composition when there are no slot children. |
+| `virtual` | `ListboxWindowing` | — | Render only the options near the scroll position. Takes `virtualListbox` from `@sigx/zero/virtual-listbox`, and needs `items`. |
+| `estimateItemSize` | `number` | `36` | Under `virtual`: an option's height, in px, before it is measured. |
+| `item` slot | `{ item: T }` | the label | Content of a generated option. |
+| `tag` slot | `{ value, label, item }` | label + remove button | Content of a generated tag. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
-
-Field context (`disabled`, `invalid`, `required`, `aria-describedby`, the control id on the
-input) is merged with the props.
+| `aria-*` / `data-*` / `id` / `title` / `role` | HTML attributes | — | [Forwarded](/zero/docs/accessibility/#attribute-pass-through) to the root. |
 
 ### `Combobox.Input`
 
@@ -239,10 +362,6 @@ input) is merged with the props.
 The default content is a chevron glyph. A click toggles the popup and returns focus to the
 input.
 
-### `Combobox.Control`, `Combobox.Popup`, `Combobox.Group`, `Combobox.GroupLabel`, `Combobox.Empty`
-
-Only `class`.
-
 ### `Combobox.Tags`, `Combobox.Tag`, `Combobox.TagLabel`, `Combobox.TagRemove`
 
 | Member | Props |
@@ -251,9 +370,6 @@ Only `class`.
 | `Combobox.Tag` | `value` (`string`, required — the chosen value's key), `class`, default slot (replaces label + remove). |
 | `Combobox.TagLabel` | `class`, default slot (replaces the label text). |
 | `Combobox.TagRemove` | `label` (`string`, default `Remove <label>`), `class`, default slot (replaces the `×` glyph). An app `aria-label` also replaces the default name. |
-
-On `Combobox.Root`, `multiple` (`boolean`) holds an array of values, and `allowCustom`
-(`boolean`) commits free text on Enter as described above.
 
 ### `Combobox.Item`
 
@@ -265,21 +381,44 @@ On `Combobox.Root`, `multiple` (`boolean`) holds an array of values, and `allowC
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
 
+### The other parts
+
+`Combobox.ClearTrigger` takes `label` (default `Clear`) and a slot that replaces its `×`.
+`Combobox.Control`, `Combobox.Popup`, `Combobox.Group`, `Combobox.GroupLabel`,
+`Combobox.Separator`, `Combobox.Empty` and `Combobox.Loading` take `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
 ## Keyboard
 
-Focus stays in the input throughout; options never receive focus, and there is no typeahead —
-typing is the filter.
+Focus stays in the input while you pick an option; options never receive focus, and there is no
+typeahead — typing is the filter.
 
 | Key | Action |
 |---|---|
 | Typing | Writes `model:inputValue` and opens the popup. |
 | ArrowDown / ArrowUp (closed) | Open the popup with the highlight on the first / last enabled item. |
 | ArrowDown / ArrowUp (open) | Move the highlight to the next / previous enabled item. |
-| Enter | Select the highlighted item and close; otherwise not swallowed, so a form submits. With `allowCustom` and no highlight, commit the typed text. |
-| Backspace (empty input) | Under `multiple`, remove the last chosen value. |
-| Escape | Close the popup (only swallowed while it is open). |
+| Alt+ArrowDown | Open the popup without moving the highlight off the current choice. |
+| Alt+ArrowUp | Select the highlighted item and close. |
+| Enter | Select the highlighted item and close; under `multiple`, toggle it and stay open. Without a highlight it is not swallowed, so a form submits — or, with `allowCustom`, it commits the typed text. |
+| Escape (open) | Close the popup. |
+| Escape (closed) | Clear the text, and in single mode the value. |
 | Tab | Close and leave; not swallowed. |
 | Home / End | Stay with the text caret. |
+
+Under `multiple`, with tags:
+
+| Key | Action |
+|---|---|
+| ArrowLeft at the start of the text, or Backspace in an empty input | Focus the last tag. |
+| ArrowLeft / ArrowRight (on a tag) | Move between the tags, and from the last one back to the input. |
+| Home / End (on a tag) | Focus the first tag / the input. |
+| Backspace (on a tag) | Remove it and focus the previous one. |
+| Delete (on a tag) | Remove it and focus the one that takes its place. |
+| Escape, ArrowDown / ArrowUp (on a tag) | Return to the input; the vertical arrows also open the popup. |
+| A character (on a tag) | Return to the input, where it is typed. |
+
+ArrowLeft and ArrowRight swap under RTL.
 
 ## In the shipped design systems
 

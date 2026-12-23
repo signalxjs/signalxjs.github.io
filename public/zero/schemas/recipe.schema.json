@@ -14,6 +14,50 @@
             "description": "The component scope this recipe styles (e.g. \"tabs\") \u2014 must match an anatomy scope in the zero manifest.",
             "$ref": "#/$defs/kebabToken"
         },
+        "hooks": {
+            "description": "The public surface a design system DERIVED from this one (extendDesignSystem) may rely on (#73). Metadata only \u2014 it never reaches the compiled CSS. Checked at build: every property must be set or read by the recipe, every keyframe must be in `keyframes`, every pseudo-element must be drawn by a `selectors` key on its part. A name the recipe has but does not list here is private, and validateDesignSystem warns when a patch reaches it.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "properties": {
+                    "description": "Component-level custom properties a derived system may read or set: name \u2192 what it means.",
+                    "type": "object",
+                    "propertyNames": {
+                        "pattern": "^--[A-Za-z0-9_-]+$"
+                    },
+                    "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1
+                    }
+                },
+                "keyframes": {
+                    "description": "Keyframe names (keys of `keyframes`) a derived system may reference in `animation`.",
+                    "type": "array",
+                    "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                    },
+                    "uniqueItems": true
+                },
+                "pseudo": {
+                    "description": "part \u2192 the generated-content pseudo-elements (::before, ::after) the recipe draws on it that a derived system may restyle.",
+                    "type": "object",
+                    "propertyNames": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "enum": [
+                                "::before",
+                                "::after"
+                            ]
+                        },
+                        "uniqueItems": true
+                    }
+                }
+            }
+        },
         "tokens": {
             "description": "Component-level tokens declared on the carrier part (root, else the first part). Emitted in @layer zero.recipes, so a theme-level declaration of the same property cannot override one.",
             "type": "object",
@@ -25,7 +69,7 @@
             "$ref": "#/$defs/partsRecord"
         },
         "variants": {
-            "description": "axis \u2192 value \u2192 part \u2192 styles. The contract axes (color, size, variant) have named props; any other kebab-case axis is reachable through zero's `axes` prop. Axis names and values are written into [data-<axis>=\"<value>\"] selectors, hence the kebab-case grammar on both.",
+            "description": "axis \u2192 value \u2192 part \u2192 styles. The contract axes (color, size, variant) have named props; any other kebab-case axis is reachable through zero's `axes` prop. Axis names and values are written into [data-<axis>=\"<value>\"] selectors (and lynx class names): names take the kebab-case grammar, values the wider axis-value grammar (repeated hyphens allowed).",
             "type": "object",
             "propertyNames": {
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -33,7 +77,7 @@
             "additionalProperties": {
                 "type": "object",
                 "propertyNames": {
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    "pattern": "^[a-z0-9]+(-+[a-z0-9]+)*$"
                 },
                 "additionalProperties": {
                     "$ref": "#/$defs/partsRecord"
@@ -70,7 +114,7 @@
                         "additionalProperties": {
                             "anyOf": [
                                 {
-                                    "$ref": "#/$defs/kebabToken"
+                                    "$ref": "#/$defs/axisValue"
                                 },
                                 {
                                     "const": true
@@ -81,9 +125,16 @@
                     },
                     "parts": {
                         "$ref": "#/$defs/partsRecord"
+                    },
+                    "composes": {
+                        "description": "Nested scopes styled in context WHILE this compound matches (#91) \u2014 a composition conditioned on the host's own axes and modifiers. Compiled inside an @scope donut rooted on the host carrier carrying the match, so a nested instance of the host answers for its own subtree.",
+                        "$ref": "#/$defs/composes"
                     }
                 }
             }
+        },
+        "composes": {
+            "$ref": "#/$defs/composes"
         },
         "defaultVariants": {
             "description": "axis \u2192 value applied when the axis attribute is absent (CSS-only defaults, compiled to :not([data-<axis>]) selectors).",
@@ -92,7 +143,7 @@
                 "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
             },
             "additionalProperties": {
-                "$ref": "#/$defs/kebabToken"
+                "$ref": "#/$defs/axisValue"
             }
         },
         "keyframes": {
@@ -119,6 +170,22 @@
                 }
             }
         },
+        "sameAs": {
+            "description": "part \u2192 { state: otherState }: declared states that paint the same on purpose. The state-legibility guard excuses exactly that pair (chains form one class) and still requires every other pair to differ; the named state counts as addressed for the validator's coverage warning.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "type": "object",
+                "propertyNames": {
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                "additionalProperties": {
+                    "$ref": "#/$defs/kebabToken"
+                }
+            }
+        },
         "targets": {
             "description": "Per-target sections, deep-merged over the shared recipe before that target compiles. Web-runtime-dependent declarations (var(--press-*), the raw css hatch) live in targets.web; targets.lynx supplies replacements where a dropped web spelling leaves a state illegible.",
             "type": "object",
@@ -135,7 +202,7 @@
     },
     "$defs": {
         "kebabToken": {
-            "description": "A kebab-case identifier that may start with a digit \u2014 the grammar for anything written into a [data-\u2026] selector (scopes, parts, axes, axis values).",
+            "description": "A kebab-case identifier that may start with a digit \u2014 the grammar for anything written into a [data-\u2026] selector (scopes, parts, states, axis and modifier names); axis VALUES take the wider axisValue grammar.",
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
@@ -181,7 +248,7 @@
                     },
                     "propertyNames": {
                         "pattern": "^(@.+|[a-z0-9]+(-[a-z0-9]+)*)$",
-                        "description": "A declared breakpoint or built-in condition (kebab-case), or a raw at-rule prelude starting with @."
+                        "description": "A declared breakpoint, below-<breakpoint> (everything narrower than it), or a built-in condition (kebab-case), or a raw at-rule prelude starting with @."
                     }
                 }
             }
@@ -212,7 +279,7 @@
                     "$ref": "#/$defs/partsRecord"
                 },
                 "variants": {
-                    "description": "axis \u2192 value \u2192 part \u2192 styles. The contract axes (color, size, variant) have named props; any other kebab-case axis is reachable through zero's `axes` prop. Axis names and values are written into [data-<axis>=\"<value>\"] selectors, hence the kebab-case grammar on both.",
+                    "description": "axis \u2192 value \u2192 part \u2192 styles. The contract axes (color, size, variant) have named props; any other kebab-case axis is reachable through zero's `axes` prop. Axis names and values are written into [data-<axis>=\"<value>\"] selectors (and lynx class names): names take the kebab-case grammar, values the wider axis-value grammar (repeated hyphens allowed).",
                     "type": "object",
                     "propertyNames": {
                         "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
@@ -220,7 +287,7 @@
                     "additionalProperties": {
                         "type": "object",
                         "propertyNames": {
-                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                            "pattern": "^[a-z0-9]+(-+[a-z0-9]+)*$"
                         },
                         "additionalProperties": {
                             "$ref": "#/$defs/partsRecord"
@@ -257,7 +324,7 @@
                                 "additionalProperties": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/$defs/kebabToken"
+                                            "$ref": "#/$defs/axisValue"
                                         },
                                         {
                                             "const": true
@@ -268,6 +335,10 @@
                             },
                             "parts": {
                                 "$ref": "#/$defs/partsRecord"
+                            },
+                            "composes": {
+                                "description": "Nested scopes styled in context WHILE this compound matches (#91) \u2014 a composition conditioned on the host's own axes and modifiers. Compiled inside an @scope donut rooted on the host carrier carrying the match, so a nested instance of the host answers for its own subtree.",
+                                "$ref": "#/$defs/composes"
                             }
                         }
                     }
@@ -295,7 +366,86 @@
                             "$ref": "#/$defs/kebabToken"
                         }
                     }
+                },
+                "sameAs": {
+                    "description": "part \u2192 { state: otherState }: declared states that paint the same on purpose, for this target.",
+                    "type": "object",
+                    "propertyNames": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "additionalProperties": {
+                        "type": "object",
+                        "propertyNames": {
+                            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                        },
+                        "additionalProperties": {
+                            "$ref": "#/$defs/kebabToken"
+                        }
+                    }
                 }
+            }
+        },
+        "axisValue": {
+            "description": "An axis VALUE: lowercase letters, digits and hyphens, repeated hyphens included (Carbon's danger--tertiary) \u2014 what a quoted [data-\u2026=\"\u2026\"] attribute selector, a single-quoted literal union in register.d.ts and an unescaped lynx class name (zx-a-<axis>-<value>) all carry verbatim. Wider than the kebab-case grammar names take; still no %, ., quotes, backslashes, whitespace or uppercase.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-+[a-z0-9]+)*$"
+        },
+        "composedScope": {
+            "description": "One nested scope styled in context: explicit `parts`, borrowed `axes`, or both \u2014 at least one of them non-empty.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "within": {
+                    "$ref": "#/$defs/kebabToken"
+                },
+                "parts": {
+                    "$ref": "#/$defs/partsRecord"
+                },
+                "axes": {
+                    "description": "The nested scope's own axis values to borrow in this context (#91): axis \u2192 value. Re-emits the nested recipe's variants.<axis>.<value> rules, the compounds matching that value and their `at` blocks under the context, guarded by the nested carrier having no data-<axis> of its own \u2014 an explicit prop on the nested instance wins. The value must be one the nested recipe wires in this design system.",
+                    "type": "object",
+                    "minProperties": 1,
+                    "propertyNames": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "additionalProperties": {
+                        "$ref": "#/$defs/axisValue"
+                    }
+                }
+            },
+            "anyOf": [
+                {
+                    "required": [
+                        "parts"
+                    ],
+                    "properties": {
+                        "parts": {
+                            "type": "object",
+                            "minProperties": 1
+                        }
+                    }
+                },
+                {
+                    "required": [
+                        "axes"
+                    ],
+                    "properties": {
+                        "axes": {
+                            "type": "object",
+                            "minProperties": 1
+                        }
+                    }
+                }
+            ]
+        },
+        "composes": {
+            "description": "Other component scopes this one contains, styled in context: nested scope \u2192 where it sits (`within`, a part of this component; default its carrier part) and its parts' styles. Compiles to [data-scope=\"<this>\"][data-part=\"<within>\"] [data-scope=\"<nested>\"][data-part=\"<part>\"]. Scopes, parts and states are checked against the manifest at compile time. An entry may also borrow the nested scope's own axis values (`axes`, #91). Web only.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/composedScope"
             }
         }
     }

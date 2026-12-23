@@ -1,6 +1,6 @@
 ---
 title: "Field"
-description: "The @sigx/zero Field component — the wiring hub for a labelled form control, rendering root / label / description / error and handing its ids and disabled / invalid / required flags down to whichever control sits inside it."
+description: "The @sigx/zero Field component — the wiring hub for a labelled form control, rendering root / label / description / error and handing its ids and disabled / invalid / required / readonly flags down to whichever control sits inside it."
 layout: docs
 category: ["Components", "Form controls"]
 order: 301
@@ -9,7 +9,7 @@ order: 301
 # Field
 
 <p class="lede">The wiring hub for a labelled form control. `Field.Root` mints one set of ids and
-publishes them, together with its `disabled` / `invalid` / `required` flags, through a
+publishes them, together with its `disabled` / `invalid` / `required` / `readonly` flags, through a
 context that every zero form control reads — so a `Field.Label` names the control, a
 `Field.Description` and `Field.Error` describe it, and the flags land on the control's own
 anatomy, without a single id written by hand.</p>
@@ -64,9 +64,9 @@ a Field for the same reason.
 </Field.Root>
 ```
 
-A Checkbox, Switch or RadioGroup inside a Field disables, invalidates and requires with it. A
-control's own prop wins when set; the field supplies the rest — every consuming control
-derives each flag as `!!props.x || field.x()`.
+A Checkbox, Switch or RadioGroup inside a Field takes its flags. Each flag is the control's own
+prop **or** the field's — `!!props.x || field.x()` — so a control cannot switch one off that the
+field has on.
 
 A Switch or Checkbox is a `<label>` of its input too, and an accessible name concatenates
 every label a control has — so name it once: `Field.Label` with a `Switch.Root` that has no
@@ -104,39 +104,41 @@ description-and-error case, not a requirement.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required` | Carries the variant axes. Provides the field context. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly`, `placeholder` | Carries the variant axes. Provides the field context. |
 | `label` | `label` | — | `disabled`, `invalid`, `required` | `for` the field's control id; carries the field's label id. Offers `visuallyHidden`. Inside `root`. |
 | `description` | `p` | — | — | Carries the description id, referenced by the control's `aria-describedby`. Inside `root`. |
 | `error` | `p` | — | `invalid` | `role="alert"`; carries the error id. Inside `root`. |
 
 Every part carries `data-scope="field"` and `data-part="<part>"`. The ids come from one
 SSR-safe base: `<base>-control`, `<base>-label`, `<base>-desc` and `<base>-error`. The
-control's `aria-describedby` always names both the description and the error id, so a
-`Field.Error` rendered later is announced without any re-wiring — the `role="alert"` on it
-announces the message the moment it appears. See
-[The anatomy contract](/zero/docs/anatomy-contract/).
+control's `aria-describedby` names the description and the error while they are rendered. A
+`Field.Error` that appears later joins it without any re-wiring, and its `role="alert"`
+announces the message the moment it appears. The root carries `data-placeholder` while the
+control inside it is empty: a text field without text, or a Select or Combobox without a
+selection. See [The anatomy contract](/zero/docs/anatomy-contract/).
 
 ### The context
 
 `Field.Root` provides a `FieldContext` — `inert` (`true` only on the fallback a standalone
 control reads), `ids` (`control`, `label`, `description`, `error`), the `disabled()` /
-`invalid()` / `required()` accessors, `size()` (the Field's `size`, `undefined` on the
-fallback) and `describedBy()`, the space-separated description and error ids. A control built
-on `createFormControl` joins the size fallback by spreading `axisAttrs()` in place of
+`invalid()` / `required()` / `readonly()` accessors, `size()` (the Field's `size`, `undefined` on
+the fallback) and `describedBy()`, the space-separated ids of the description and error that are
+rendered. A control built on
+[`createFormControl`](/zero/docs/behaviors/#form-participation) joins the size fallback by spreading `axisAttrs()` in place of
 `variantAttrs(props)`. An ecosystem control that wants to sit inside a Field reads it through
 `useFieldContext` and adopts the ids and flags exactly as the built-in controls do.
 
 ### Which controls consume it
 
-The controls that read the field context are `Checkbox`, `Combobox`, `FileUpload`, `Input`,
-`NativeSelect`, `NumberInput`, `RadioGroup`, `RatingGroup`, `Select`, `Slider`, `Switch` and
-`Textarea`. Each hands the field's control id to the element the label should name — the
+The controls that read the field context are `Checkbox`, `CheckboxGroup`, `Combobox`,
+`FileUpload`, `Input`, `NumberInput`, `RadioGroup`, `RatingGroup`, `Select`, `Slider`, `Switch`,
+`Textarea` and `ToggleGroup`. Each hands the field's control id to the element the label should name — the
 visible `<input>` for Input and NumberInput, the `<textarea>`, the hidden native input for
-Checkbox and Switch, the `<select>` for NativeSelect, the combobox `<input>`, the trigger
-`<button>` for Select and FileUpload, and the control for Slider and RatingGroup — so
-`Field.Label` names all of them, an options-driven Select's generated trigger included.
-`RadioGroup.Root` instead points its `aria-labelledby` at the field's label id, since a
-group has no single control to name.
+Checkbox and Switch, the combobox `<input>`, the trigger `<button>` for Select and FileUpload,
+and the control for Slider and RatingGroup — so `Field.Label` names all of them, the trigger a
+Select generates from `items` included. The groups — RadioGroup, CheckboxGroup and ToggleGroup —
+point their `aria-labelledby` at the field's label id instead, since a group has no single
+control to name.
 
 ## Props
 
@@ -147,6 +149,7 @@ group has no single control to name.
 | `disabled` | `boolean` | `false` | Renders `data-disabled` on root and label; every consuming control inside disables. |
 | `invalid` | `boolean` | `false` | Renders `data-invalid` on root, label and error; consuming controls render `data-invalid` and `aria-invalid`. |
 | `required` | `boolean` | `false` | Renders `data-required` on root and label; consuming controls render `required`. |
+| `readonly` | `boolean` | `false` | Renders `data-readonly` on the root; consuming controls that can be read-only are. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. A control inside with no `size` of its own renders the Field's. |
 | `class` | `string` | — | Extra classes on the root element. |
 

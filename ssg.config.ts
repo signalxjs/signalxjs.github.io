@@ -343,6 +343,9 @@ export default defineSSGConfig({
         '/server/docs/authoring/': '/server/packages/server/usage/',
         '/server/docs/deployment': '/server/packages/server/deployment/',
         '/server/docs/deployment/': '/server/packages/server/deployment/',
+        // Native Select became `Select.Root`'s hidden <select> in @sigx/zero 0.3.
+        '/zero/docs/components/native-select': '/zero/docs/components/select/',
+        '/zero/docs/components/native-select/': '/zero/docs/components/select/',
         // `@sigx/markdown` (renamed to the @sigx/richtext family) and the
         // richtext READMEs point at these short URLs.
         '/markdown': '/richtext/',
