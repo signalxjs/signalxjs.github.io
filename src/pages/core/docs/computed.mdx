@@ -88,6 +88,42 @@ const ShoppingCart = component(({ signal }) => {
 render(<ShoppingCart />, "#sandbox");
 ```
 
+## A Computed List as a Child
+
+A computed value can be a child itself, without `.value`. If it returns an array, every item renders. Give the items [keys](/core/docs/keys), as in any list:
+
+```tsx code preview live
+import { component, computed, render } from 'sigx';
+
+const Tasks = component(({ signal }) => {
+    const state = signal({
+        onlyOpen: false,
+        tasks: [
+            { id: 1, title: 'Write', done: true },
+            { id: 2, title: 'Review', done: false },
+            { id: 3, title: 'Publish', done: false },
+        ],
+    });
+
+    const rows = computed(() => state.tasks
+        .filter((task) => !state.onlyOpen || !task.done)
+        .map((task) => <li key={task.id}>{task.title}</li>));
+
+    return () => (
+        <div>
+            <button onClick={() => (state.onlyOpen = !state.onlyOpen)}>
+                {state.onlyOpen ? 'Show all' : 'Show open'}
+            </button>
+            <ul>{rows}</ul>
+        </div>
+    );
+});
+
+render(<Tasks />, "#sandbox");
+```
+
+Before core 1.1.1, only the first item rendered when the computed list had siblings.
+
 ## Writable Computed
 
 Create computed values with custom setters. Set values using `.value =`:

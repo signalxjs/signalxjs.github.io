@@ -756,6 +756,35 @@ Lifetime options for `defineFactory` (and consumers like `@sigx/store`'s `define
 type Lifetime = 'singleton' | 'scoped' | 'transient';
 ```
 
+## Precompiled server markup
+
+For authors of compilers and build tools; app code never calls these. A compiler can write the static markup of a **server** build as HTML strings instead of one `jsx()` call per element. These exports of the package root, `./jsx-runtime` and `sigx/jsx-runtime` render the same HTML as the `jsx()` tree would. The browser renderer throws on the result. TypeScript's `react-jsx` output doesn't use them.
+
+```ts
+type JSXText = string | number | boolean | null | undefined;
+
+function jsxTemplate(strings: string[], slots: any[]): VNode;
+function jsxTemplateString(html: string): VNode;
+function jsxEscape(value: JSXText): string;
+function jsxEscapeString(value: string): string;
+function jsxAttr(name: string, value: any): string;
+function jsxSoleChild(value: any): VNode;
+```
+
+- `jsxTemplate` — markup with children between the strings; there is one string more than there are slots. `jsxTemplateString` is markup without slots.
+- `jsxEscape` — a text child, escaped. `true`, `false`, `null` and `undefined` become `<!---->`. `jsxEscapeString` is for a value known to be a string.
+- `jsxAttr` — one attribute with its leading space, or nothing.
+- `jsxSoleChild` — a child that is not text and has no siblings.
+
+The compiler also reads these constants:
+
+| Constant | Meaning |
+|---|---|
+| `jsxTextSeparator` | Goes between two adjacent text nodes |
+| `jsxSoleEmpty` | What an only child renders as when it is `true`, `false`, `null` or `undefined` |
+| `jsxVoidElements` | Elements without an end tag, separated by spaces |
+| `jsxRuntimeAttributes` | Attributes that need the runtime (`ref`, `model`, `model:*`, `modelModifiers`, `use:*`, `client:*`, `slot`). An element with one stays a `jsx()` call. A name ending in `:` is a prefix |
+
 ## Internal
 
 ### __registerComponentPlugin
@@ -927,6 +956,8 @@ type UnmountFn<TContainer = any> = (container: TContainer) => void;
 interface ComponentInstance { name?: string; ctx: ComponentSetupContext; vnode: VNode; }
 ```
 
+`ComponentInstance.vnode` is the component's current vnode. The instance object itself stays the same for the component's whole life.
+
 ### VNode / JSXElement / JSXChild / JSXChildren
 
 Core virtual-node and JSX value types.
@@ -939,6 +970,7 @@ type VNode = {
   children: VNode[];
   dom: any | null;
   text?: string | number;
+  /** @deprecated Never set. */
   parent?: VNode | null;
   cleanup?: () => void;
 };
@@ -957,7 +989,10 @@ type SetupFn<TProps, TEvents, TRef, TSlots> =
   (ctx: ComponentSetupContext<PlatformElement, TProps, TEvents, TRef, TSlots>) => ViewFn | Promise<ViewFn>;
 interface ComponentOptions { name?: string; }
 type PropsAccessor<TProps> = { readonly [K in keyof TProps]: TProps[K] };
-type SlotsObject<TSlots = {}> = { default: () => JSXElement[] } & TSlots;
+// `default` has the type the component declares for it, else an untyped one
+type SlotsObject<TSlots = {}> = { default?: /* … */ } & Omit<TSlots, 'default'>;
+// what `children` accepts on a component that declares a `default` slot
+type SlotContent<TFill> = JSXElement | undefined | TFill | readonly SlotContent<TFill>[];
 type EmitFn<TEvents> = <TName extends keyof TEvents>(eventName: TName, ...args: any[]) => void;
 interface MountContext<TElement = PlatformElement> { el: TElement; }
 interface SetupContext {}
@@ -966,6 +1001,8 @@ type Ref<T> = { current: T | null } | ((instance: T | null) => void);
 type Exposed<T extends { __ref: any }> = T['__ref'];
 type ComponentRef<T extends { __ref: any }> = Ref<T['__ref']>;
 ```
+
+`SlotContent` is exported since 1.1. App code rarely names it, but the emitted types of a component library do: see [Stability](/core/docs/stability#the-install-shape--the-app-owns-the-copy).
 
 ### Platform types
 

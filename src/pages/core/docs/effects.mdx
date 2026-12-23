@@ -196,8 +196,9 @@ A scope created in a component's setup body is itself scoped to that component, 
 
 **Avoid:**
 - Computing derived values (use `computed` instead)
-- Modifying other signals (can cause infinite loops)
-- Modifying signals within the same effect (can cause loops)
+- Copying one signal into another (use `computed`)
+- Writing a signal the same effect reads. While an effect runs, nothing starts it again, so it does **not** see its own write. Two effects that write what the other reads stop after a few runs too, with values that are hard to predict
+- Writing such a signal later, after an `await` or in a timer: that **does** start the effect again, every time, and nothing stops the loop. After an `await` it can hang the page
 
 ## Next Steps
 
