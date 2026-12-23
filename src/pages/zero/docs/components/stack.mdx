@@ -1,0 +1,165 @@
+---
+title: "Stack"
+description: "The @sigx/zero Stack component, with Row and Col — flex rows and columns whose gap and padding come from the design system, growing items, and responsive values."
+layout: docs
+category: ["Components", "Layout"]
+order: 551
+---
+
+# Stack
+
+<p class="lede">A row or a column of things, with the design system's spacing between them. You
+will mostly write `Row` and `Col`, which are Stack with the direction filled in.</p>
+
+## Import
+
+```tsx
+import { Col, Row, Stack } from '@sigx/zero/stack';
+```
+
+`Stack` is a compound: `Stack.Root`, `Stack.Item`, `Stack.Row`, `Stack.Col`. All are also exported
+from the `@sigx/zero` root, together with `stackAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Col, Row } from '@sigx/zero/stack';
+import { Button } from '@sigx/zero/button';
+
+const DeleteProject = component(() => () => (
+    <Col gap="lg" pad="xl">
+        <p>This deletes the project and its history.</p>
+        <Row gap="sm" justify="end">
+            <Button.Root variant="outline">Cancel</Button.Root>
+            <Button.Root color="error">Delete</Button.Root>
+        </Row>
+    </Col>
+));
+```
+
+`Stack` on its own is a row. Use it when the direction is a value: `orientation={side}`.
+
+### A line that gives way
+
+```tsx
+import { component } from 'sigx';
+import { Row, Stack } from '@sigx/zero/stack';
+
+const MailRow = component(() => () => (
+    <Row gap="md" align="center">
+        <Stack.Item grow asChild>
+            {(p) => <span {...p} style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">
+                Minutes from the planning meeting, with the budget for next year
+            </span>}
+        </Stack.Item>
+        <time style="white-space: nowrap">12 Sep</time>
+    </Row>
+));
+```
+
+A `Stack.Item` with `grow` takes the room its siblings leave, and no more. So the subject is cut
+short and the date keeps its line. Several growing items share the room equally, whatever is in
+them.
+
+`asChild` puts the item on your own element. Growing works on the direct child of the row, so a
+wrapper around the `<span>` would grow and the text inside it would not be cut.
+
+### A row that fills the height
+
+```tsx
+import { component } from 'sigx';
+import { Col, Row, Stack } from '@sigx/zero/stack';
+
+const Panes = component(() => () => (
+    <Col class="panes">
+        <Row align="center" pad="sm">Toolbar</Row>
+        <Row grow>
+            <Stack.Item grow asChild>
+                {(p) => <div {...p} style="overflow: auto" tabIndex={0}>
+                    {Array.from({ length: 30 }, (_, i) => <p>Line {i + 1}</p>)}
+                </div>}
+            </Stack.Item>
+        </Row>
+    </Col>
+));
+```
+
+```css
+.panes { block-size: 20rem }
+```
+
+`Row`, `Col` and `Stack` take `grow` themselves. A nested Row then fills what its Col has left,
+which a growing `Stack.Item` around it can't do: the item would get the height, and the Row inside
+wouldn't.
+
+Anything that grows can also shrink below its content, so the pane scrolls instead of pushing the
+column taller. The toolbar doesn't grow, so it keeps its height. For a whole app,
+[App Shell](/zero/docs/components/app-shell/) does this for you.
+
+### Wrapping, and values per width
+
+```tsx
+<Row gap={{ base: 'sm', md: 'lg' }} wrap="wrap" align="center">…</Row>
+```
+
+See [Layout](/zero/docs/layout/#different-values-at-different-widths) for which props take an
+object.
+
+### A list
+
+A Stack has no role. When it is a list, render the list:
+
+```tsx
+<Col asChild gap="sm">
+    {(p) => (
+        <ul {...p}>
+            <li>First</li>
+            <li>Second</li>
+        </ul>
+    )}
+</Col>
+```
+
+## Anatomy
+
+| Part | Element | Layout attributes |
+|---|---|---|
+| `root` | `div` | `gap`, `gap-x`, `gap-y`, `pad`, `pad-x`, `pad-y`, `align`, `justify`, `wrap`, `grow` |
+| `item` | `div` | `grow` |
+
+`Row` and `Col` render the same `data-scope="stack"`; the direction is `data-orientation` on the
+root. A design system therefore has one recipe for all three.
+
+## Props
+
+### `Stack`, `Row`, `Col`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `gap` | spacing step, or per breakpoint | `none` | Space between the children. |
+| `gapX` / `gapY` | spacing step | `gap` | One direction of it, for a stack that wraps. |
+| `pad` | spacing step, or per breakpoint | `none` | Space inside the edges. |
+| `padX` / `padY` | spacing step | `pad` | One direction of it. |
+| `align` | `'start' \| 'center' \| 'end' \| 'stretch' \| 'baseline'`, or per breakpoint | `'stretch'` | Across the direction. |
+| `justify` | `'start' \| 'center' \| 'end' \| 'between' \| 'around' \| 'evenly'`, or per breakpoint | `'start'` | Along the direction. |
+| `wrap` | `'nowrap' \| 'wrap' \| 'wrap-reverse'` | `'nowrap'` | Whether children go onto another line. |
+| `grow` | `boolean` | `false` | Fill what the stack around it has left. |
+| `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'`; `Col`: `'vertical'` | The direction. |
+| `asChild` | `boolean` | `false` | Put it on the element you render. |
+
+### `Stack.Item`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `grow` | `boolean` | `false` | Take the room the siblings leave. |
+| `asChild` | `boolean` | `false` | Put it on the element you render. |
+
+A child only needs a `Stack.Item` to grow. All of them take `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
+## Related
+
+[Spacer](/zero/docs/components/spacer/) for one gap that takes the rest,
+[Grid](/zero/docs/components/grid/) for two directions,
+[Join](/zero/docs/components/join/) for controls that touch.

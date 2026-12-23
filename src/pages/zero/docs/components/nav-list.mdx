@@ -1,0 +1,159 @@
+---
+title: "Nav List"
+description: "The @sigx/zero NavList component — the list of links in a sidebar, with the current page marked, groups with headings, icons and counts, for links and for state."
+layout: docs
+category: ["Components", "Navigation"]
+order: 406
+---
+
+# Nav List
+
+<p class="lede">The links in a sidebar: the current page marked, optional groups with a heading, and
+room for an icon and a count. The root is the `<nav>` itself.</p>
+
+## Import
+
+```tsx
+import { NavList } from '@sigx/zero/nav-list';
+```
+
+`NavList` is a compound: `NavList.Root`, `NavList.Group`, `NavList.Heading`, `NavList.List`,
+`NavList.Item`, `NavList.Link`, `NavList.Icon`, `NavList.Meta`. It is also exported from the
+`@sigx/zero` root, together with `navListAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { NavList } from '@sigx/zero/nav-list';
+import { Badge } from '@sigx/zero/badge';
+
+const Sidebar = component(() => {
+    const path = '/inbox';   // from your router
+
+    return () => (
+        <NavList.Root label="Main" color="primary">
+            <NavList.Group>
+                <NavList.Heading>Mail</NavList.Heading>
+                <NavList.List>
+                    <NavList.Item>
+                        <NavList.Link href="/inbox" current={path === '/inbox'}>
+                            <NavList.Icon>✉</NavList.Icon>
+                            Inbox
+                            <NavList.Meta><Badge>12</Badge></NavList.Meta>
+                        </NavList.Link>
+                    </NavList.Item>
+                    <NavList.Item>
+                        <NavList.Link href="/sent" current={path === '/sent'}>
+                            <NavList.Icon>➤</NavList.Icon>
+                            Sent
+                        </NavList.Link>
+                    </NavList.Item>
+                </NavList.List>
+            </NavList.Group>
+        </NavList.Root>
+    );
+});
+```
+
+NavList doesn't know which page is open: your router does, and says so with `current`. The link then
+has `aria-current="page"`, and the design system marks it.
+
+`Group` and `Heading` are optional. A short sidebar is a Root with one List. Give the Root a `label`
+when the page has other navigation, so a screen reader can tell them apart.
+
+### With a router
+
+```tsx
+<NavList.Link href="/inbox" current={onInbox()} onClick={(e) => { e.preventDefault(); go('/inbox'); }}>
+    Inbox
+</NavList.Link>
+```
+
+With an `href` it is a real link. `onClick` runs first and never stops the navigation by itself, so
+your router can. If the router has a link component, use `asChild` and spread the props onto it:
+
+```tsx
+<NavList.Link asChild current={onInbox()}>
+    {(p) => <a href="/inbox" {...p}>Inbox</a>}
+</NavList.Link>
+```
+
+### Without an address
+
+```tsx
+import { component } from 'sigx';
+import { NavList } from '@sigx/zero/nav-list';
+
+const Folders = component(({ signal }) => {
+    const state = signal({ view: 'inbox' });
+
+    return () => (
+        <NavList.Root label="Folders">
+            <NavList.List>
+                {['inbox', 'drafts', 'archive'].map((view) => (
+                    <NavList.Item key={view}>
+                        <NavList.Link current={state.view === view} onClick={() => { state.view = view; }}>
+                            {view}
+                        </NavList.Link>
+                    </NavList.Item>
+                ))}
+            </NavList.List>
+        </NavList.Root>
+    );
+});
+```
+
+Without an `href` the link is a `<button>`, for an app that switches views by state. It looks the
+same and has the same `aria-current`.
+
+## Anatomy
+
+| Part | Element | States | Notes |
+|---|---|---|---|
+| `root` | `nav` | — | The navigation landmark. Carries the variant axes. |
+| `group` | `div` | — | `role="group"`, named by its heading while there is one. |
+| `heading` | `div` | — | Inside `group`. |
+| `list` | `ul` | — | |
+| `item` | `li` | — | Inside `list`. |
+| `link` | `a`, or `button` without an `href` | `active` \| `inactive` | `active` is the current page. |
+| `icon` | `span` | — | Decorative: `aria-hidden`. |
+| `meta` | `span` | — | At the far end of the link: a count, a [Kbd](/zero/docs/components/kbd/) hint. |
+
+## Props
+
+### `NavList.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | — | The landmark's name. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/). |
+
+### `NavList.Link`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `href` | `string` | — | Where it goes. Without it the link is a button. |
+| `current` | `boolean` | `false` | This is the open page. |
+| `onClick` | `(e: MouseEvent) => void` | — | Runs on a click, before the navigation. |
+| `asChild` | `boolean` | `false` | Put it on the element you render. |
+
+All parts take `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). The Root's role can't
+be changed. A group without a heading takes an `aria-label`.
+
+## Keyboard
+
+Links and buttons keep the browser's own keys: Tab moves through them, Enter follows a link, and
+Enter or Space presses a button.
+
+## In the shipped design systems
+
+`@sigx/zero-basic` and `@sigx/zero-daisyui` both wire `color` (the eight recommended roles, on the
+current link) and `size` (`xs`–`xl`). Neither has a `variant`.
+
+## Related
+
+[Building an app shell](/zero/docs/app-shell/) puts it in a sidebar that becomes a drawer.
+[Navbar](/zero/docs/components/navbar/) is the bar above, and
+[Tree View](/zero/docs/components/tree-view/) is for files and folders.
