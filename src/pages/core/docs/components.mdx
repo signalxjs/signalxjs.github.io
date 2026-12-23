@@ -641,18 +641,18 @@ See the dedicated [Two-Way Binding](/core/docs/two-way-binding) guide.
 
 ## Fragment
 
-Use `Fragment` to return multiple elements without a wrapper:
+Use a fragment, `<>…</>`, to return multiple elements without a wrapper:
 
 ```tsx code preview live
-import { component, Fragment, render, type Define } from 'sigx';
+import { component, render, type Define } from 'sigx';
 
 const ListItems = component(() => {
     return () => (
-        <Fragment>
+        <>
             <li>Item 1</li>
             <li>Item 2</li>
             <li>Item 3</li>
-        </Fragment>
+        </>
     );
 });
 
@@ -681,7 +681,7 @@ const App = component(({ signal }) => {
                 <input type="checkbox" model={() => state.showExtra} /> Show extra items
             </label>
             <ConditionalItems showExtra={state.showExtra} />
-            <h4>Using Fragment:</h4>
+            <h4>Always shown:</h4>
             <ul><ListItems /></ul>
         </div>
     );
@@ -689,6 +689,31 @@ const App = component(({ signal }) => {
 
 render(<App />, "#sandbox");
 ```
+
+When each item of a list has several roots, the fragment needs a key. `<>` can't take one, so call `jsx` with `Fragment`; the key is its third argument, a string:
+
+```tsx preview code live
+import { component, Fragment, jsx, render } from 'sigx';
+
+const Glossary = component(() => {
+    const rows = [
+        { id: 1, term: 'Signal', text: 'A reactive value' },
+        { id: 2, term: 'Effect', text: 'Runs again when a signal changes' },
+    ];
+
+    return () => (
+        <dl>
+            {rows.map(row => jsx(Fragment, {
+                children: [<dt>{row.term}</dt>, <dd>{row.text}</dd>],
+            }, String(row.id)))}
+        </dl>
+    );
+});
+
+render(<Glossary />, "#sandbox");
+```
+
+`<Fragment key={…}>` works too, but TypeScript rejects `<Fragment>` as an element.
 
 ## Component Options
 

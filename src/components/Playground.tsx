@@ -77,14 +77,22 @@ export const Playground = component<PlaygroundProps>(({ props, signal, emit }) =
         if (e.key === 'Escape') {
             e.preventDefault();
             emit('close');
-        } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+        }
+    };
+
+    // On the way down: Monaco takes Ctrl/⌘+Enter for "insert line below" and
+    // stops it there, so it would never reach a listener on the way up.
+    const onRunKey = (e: KeyboardEvent) => {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
+            e.stopPropagation();
             void run();
         }
     };
 
     onMounted(() => {
         window.addEventListener('keydown', onKey);
+        window.addEventListener('keydown', onRunKey, true);
         // Stream console output live (fires immediately, then on every captured
         // log — including from effects/async — and on clear).
         offConsole = onConsole(containerId, (logs) => {
@@ -109,6 +117,7 @@ export const Playground = component<PlaygroundProps>(({ props, signal, emit }) =
 
     onUnmounted(() => {
         window.removeEventListener('keydown', onKey);
+        window.removeEventListener('keydown', onRunKey, true);
         offConsole?.();
         offConsole = null;
         editor?.dispose();
