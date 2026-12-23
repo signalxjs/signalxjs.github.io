@@ -81,7 +81,14 @@ and the pump reads only the iterator's `done` flag, so a subscriber whose value 
 waiting on receives a value-free tick and the runtime builds no snapshot for it at all. State
 size is a question for your own reads, not a reason to avoid `live: true`.
 
-**Nothing subscribes during SSR.** The subscription lives in `onMounted`.
+**It lives as long as the component.** A subscription opens in `onMounted` and closes when the
+component unmounts, so one behind a condition or a route needs no cleanup. Nothing subscribes
+during SSR.
+
+**Watch reads, not writes.** The read runs again after every change, so a method that writes
+would set itself off forever. When two runs in a row both write, the subscription fails with
+[`watch-mutation`](/actors/docs/errors), and the client gets a 400. A read that fills in a
+missing value once still works. [Interleaved](/actors/docs/reentrancy) methods are not checked.
 
 **Security is the read's own.** A subscription runs the same policy as a unary call, at
 subscribe time, so it exposes nothing a polling client could not already read. There is
