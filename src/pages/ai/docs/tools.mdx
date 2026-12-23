@@ -57,9 +57,11 @@ The model reads `name`, `description` and the field descriptions to decide when 
 
 ## Keep it safe
 
-- **The model chooses the input**, and a visitor can talk it into almost anything. Check in `execute` that the person may do this. Take who they are from your [sign-in](/server/packages/server/usage/#the-three-stages), never from the input.
+**Treat a tool as an endpoint that anyone who can use the chat can call, with any input.** The browser sends the conversation, so a visitor can make a tool run without the model asking for it.
+
+- **Check in `execute` that the person may do this.** Take who they are from your [sign-in](/server/packages/server/usage/#the-three-stages), never from the input.
 - **The visitor can see it all.** The input and the result of a tool go to the browser with the conversation. Return only what they may read.
-- **That includes errors.** When `execute` throws, the error's message goes to the model and to the browser. Catch errors that say too much, and throw one of your own.
+- **That includes errors.** When `execute` throws, the error's message goes to the model and to the browser. Catch errors that say too much, and throw one of your own. When the model or its provider fails, that message reaches the browser too, as `useChat`'s `error`. Show the visitor a text of your own instead.
 
 ```ts
 execute: async ({ orderId }) => {
