@@ -37,7 +37,7 @@ SignalX's own static-site generator (`@sigx/ssg`, via `sigx build`). Content is:
 - **Long-form MDX** under `src/content/` (blog, snippets).
 
 The site is **deployed automatically** on every push to `main`
-(`.github/workflows/deploy-docs.yml` → GitHub Pages). There is no separate
+(`.github/workflows/docs-deploy.yml` → GitHub Pages). There is no separate
 release step — merge to `main` *is* publish.
 
 ## Development workflow (issue → PR → Copilot review → merge)

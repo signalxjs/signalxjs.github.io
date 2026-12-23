@@ -3,7 +3,7 @@
  * for Bing, Yandex, Seznam and Naver (Google does not consume IndexNow; it
  * discovers via the sitemap + Search Console).
  *
- * Runs after each Pages deploy (see .github/workflows/deploy-docs.yml).
+ * Runs after each Pages deploy (see .github/workflows/docs-deploy.yml).
  * Failure-tolerant by design: a flaky endpoint must never fail the deploy.
  *
  * The key file lives at public/<key>.txt and is served from the site root,
