@@ -56,6 +56,17 @@ Object, so the type refusing session options on the Worker side is what stops th
 configured where they would never run. See
 [client sockets](/actors/docs/cloudflare-workers#client-sockets).
 
+```ts
+interface WorkerHandler<Env> {
+    fetch(request: Request, env: Env, ctx?: unknown): Promise<Response>;
+    boot(env: Env): Promise<Host>;
+}
+```
+
+`boot(env)` starts the Worker's host if the isolate has none, and resolves to it. `fetch` uses
+the same one. If starting fails, the next call tries again. Use it with `runWithHost` for
+[routes of your own](/actors/docs/cloudflare-workers#your-own-routes-beside-the-actors).
+
 ## Seams
 
 | Export | Role |

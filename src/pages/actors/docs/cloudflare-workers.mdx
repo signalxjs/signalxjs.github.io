@@ -50,6 +50,49 @@ export default createWorkerHandler<Env>({
 Both need the registry: the Worker to run guards, tell a stream method from a unary one and be
 the 404 authority; the object to actually activate.
 
+## Your own routes beside the actors
+
+A Worker can serve a webhook or a login next to the actors and call an actor from there.
+Outside `handler.fetch`, start the host yourself with `boot()` and run the route in it:
+
+```ts
+import { actor } from '@sigx/actors';
+import { runWithHost } from '@sigx/actors/host';
+
+const handler = createWorkerHandler<Env>({
+    actors,
+    namespace: (env) => env.ACTORS,
+    app: createApp,
+    fetch: { origin: false },
+});
+
+export default {
+    async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+        if (new URL(request.url).pathname === '/webhook') {
+            const host = await handler.boot(env);
+            return runWithHost(host, async () => {
+                const total = await actor(Counter, 'orders').add(1);
+                return Response.json({ total });
+            });
+        }
+        return handler.fetch(request, env, ctx);
+    },
+};
+```
+
+Both steps matter:
+
+- **`boot(env)`** builds and starts the host if this isolate has none. Without it, `actor()`
+  throws `no host is running` when the first request is one of your own. Later calls, and
+  `handler.fetch`, use the same host.
+- **`runWithHost(host, fn)`** makes `actor()` and `publishTopic()` inside `fn` use that host,
+  also after an `await`. An isolate can hold several hosts, one per Durable Object, and
+  without this the call goes to the one that started last.
+
+The same goes for a method you override on the Durable Object. If it calls an actor before
+handing over to `super`, wrap the call: `runWithHost(await this.host(), () => …)`. Requests
+through `handler.fetch` and the object's own handlers do this for you.
+
 ## Pass an app *factory*, not an app
 
 ```ts
