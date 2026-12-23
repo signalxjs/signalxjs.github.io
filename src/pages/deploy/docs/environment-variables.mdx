@@ -1,0 +1,129 @@
+---
+title: Environment variables and secrets
+description: "How a SignalX app reads API keys and settings: VITE_ variables for the browser, process.env on the server, .env files, and what each platform needs"
+layout: docs
+category: Getting Started
+order: 20
+---
+
+# Environment variables and secrets
+
+<p class="lede">Values the browser may see go through Vite, with a `VITE_` prefix. Everything else stays in `process.env` and is read in a `*.server.ts` module.</p>
+
+## Two kinds of values
+
+| | Public settings | Secrets and server settings |
+|---|---|---|
+| Name | `VITE_SITE_NAME` | `WEATHER_API_KEY`, no prefix |
+| Read with | `import.meta.env.VITE_SITE_NAME` | `process.env.WEATHER_API_KEY` |
+| Read in | Any file | Server functions and other `*.server.ts` modules |
+| Set when | The app is **built**. The value is written into the JavaScript. | The server **runs**. Change it and restart. |
+| Who sees it | Every visitor | Only the server |
+
+Never give a secret the `VITE_` prefix: it ends up in files anyone can download.
+
+## Read a secret on the server
+
+Read it in a [`*.server.ts` module](/server/packages/server/usage/#where-server-functions-live). The client build replaces the whole file with fetch stubs, so neither the code nor the value reaches the browser.
+
+```ts
+// src/api/weather.server.ts
+import { serverFn } from '@sigx/server';
+
+export const temperature = serverFn({
+    allowAnonymous: true,
+    handler: async () => {
+        const res = await fetch('https://api.example.com/weather', {
+            headers: { authorization: `Bearer ${process.env.WEATHER_API_KEY}` },
+        });
+        const { celsius } = await res.json();
+        return celsius as number;
+    },
+});
+```
+
+What the handler **returns** is sent to the browser, so return the result and not the key.
+
+> **Don't read a secret in a component.** A component also runs on the server, and what it renders is in the page's HTML for anyone to read. In the browser, `process.env.WEATHER_API_KEY` is `undefined`.
+
+### Stop early when one is missing
+
+An unset variable is `undefined`, which often shows up much later as a refused request. Check it when the server starts:
+
+```ts
+// src/env.server.ts
+function required(name: string): string {
+    const value = process.env[name];
+    if (!value) throw new Error(`Set the environment variable ${name}.`);
+    return value;
+}
+
+export const weatherApiKey = required('WEATHER_API_KEY');
+```
+
+Import it only from other `*.server.ts` modules. In production the server then refuses to start without the key.
+
+## Use a `.env` file
+
+```bash
+# .env
+WEATHER_API_KEY=your-key
+VITE_SITE_NAME=My site
+```
+
+Vite reads this file by itself, but only for the `VITE_` variables. It doesn't fill `process.env`. Let Node do that, with a flag in the `dev` script:
+
+```json
+{
+    "scripts": {
+        "dev": "node --env-file-if-exists=.env server.mjs"
+    }
+}
+```
+
+Projects made with `npm create @sigx` start `server.mjs` without the flag, so add it. It works from Node 20.19 and 22.9. Without a `.env`, Node prints one line about it and carries on.
+
+A variable that is already set wins over the file. The flag reads only the file you name, while Vite also reads `.env.local` and `.env.production`.
+
+### Keep it out of git
+
+A project made with `npm create @sigx` already ignores `.env` and `.env.*`, except `.env.example`. Commit that one, with the names and no values, so that others know what to set:
+
+```bash
+# .env.example
+WEATHER_API_KEY=
+VITE_SITE_NAME=
+```
+
+## In production
+
+Set secrets where the server runs. `VITE_` variables must be set where you **build**, for example in CI.
+
+| Platform | Set secrets with | On your own machine |
+|---|---|---|
+| [Node](/deploy/docs/node/) | Your host's settings, or `--env-file-if-exists=.env` before `server.mjs` in the `start` script | The same |
+| [Cloudflare Workers](/deploy/packages/cloudflare/deploying/) | `wrangler secret put WEATHER_API_KEY` | `wrangler dev` reads `.dev.vars` or `.env` |
+| [Deno](/deploy/docs/deno/) | Your host's settings | `deno run --env-file …`, together with `--allow-env` |
+| [Bun](/deploy/docs/bun/) | Your host's settings | Bun reads `.env` by itself |
+| [Vercel](/deploy/packages/vercel/deploying/) | `vercel env add WEATHER_API_KEY`, or the project's settings | The `dev` script |
+| [Netlify](/deploy/packages/netlify/deploying/) | `netlify env:set WEATHER_API_KEY …`, or the site's settings | The `dev` script |
+
+`process.env` works on all of them, so the code stays the same. Whatever the platform, the `dev` script runs on Node and needs the flag from above.
+
+### Cloudflare needs one setting
+
+In a Worker, `process.env` exists only with the `nodejs_compat` flag. Without it the Worker stops with `process is not defined`. Projects made with `npm create @sigx` have the flag; a `wrangler.jsonc` written by the first build doesn't:
+
+```jsonc
+// wrangler.jsonc
+"compatibility_flags": ["nodejs_compat"]
+```
+
+## Lynx apps
+
+A mobile app has no server of its own, so nothing in it is secret. Its settings are in `signalx.config.ts`; see [App environment](/lynx/modules/cli/app-environment/).
+
+## Next steps
+
+- [Server functions](/server/packages/server/usage/): validation, authorization and errors
+- [Deployment and security](/server/packages/server/deployment/): what the server-function endpoint checks
