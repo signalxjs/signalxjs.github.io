@@ -171,6 +171,7 @@ pnpm preview      # serve the built dist/ locally
 pnpm test         # vitest run
 pnpm test:watch
 pnpm typecheck    # tsc --noEmit
+pnpm check:samples [path] # typechecks every live sample (```tsx … live) in the MDX pages (CI gate)
 pnpm gen:modules  # scaffold MDX stubs for every module in src/lib/modules.ts (idempotent)
 ```
 

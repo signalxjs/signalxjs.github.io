@@ -27,11 +27,11 @@ const Demo = component(() => {
         <Card>
             <Card.Body>
                 <Col gap="4">
-                    <Chat align="start">
+                    <Chat start>
                         <ChatBubble>Hey! How are you?</ChatBubble>
                     </Chat>
                     
-                    <Chat align="end">
+                    <Chat end>
                         <ChatBubble>I'm doing great, thanks for asking!</ChatBubble>
                     </Chat>
                 </Col>
@@ -54,12 +54,12 @@ const Demo = component(() => {
         <Card>
             <Card.Body>
                 <Col gap="4">
-                    <Chat align="start">
+                    <Chat start>
                         <ChatImage placeholder="JD" />
                         <ChatBubble>Good morning! Ready for the meeting?</ChatBubble>
                     </Chat>
                     
-                    <Chat align="end">
+                    <Chat end>
                         <ChatImage placeholder="ME" bgColor="secondary" />
                         <ChatBubble>Yes, just grabbing coffee first ☕</ChatBubble>
                     </Chat>
@@ -83,14 +83,14 @@ const Demo = component(() => {
         <Card>
             <Card.Body>
                 <Col gap="4">
-                    <Chat align="start">
+                    <Chat start>
                         <ChatImage placeholder="JD" />
                         <ChatHeader name="John Doe" time="12:45" />
                         <ChatBubble>Can you review my pull request?</ChatBubble>
                         <ChatFooter>Delivered</ChatFooter>
                     </Chat>
                     
-                    <Chat align="end">
+                    <Chat end>
                         <ChatImage placeholder="ME" bgColor="secondary" />
                         <ChatHeader name="Me" time="12:46" />
                         <ChatBubble>Sure! I'll check it out now.</ChatBubble>
@@ -116,25 +116,25 @@ const Demo = component(() => {
         <Card>
             <Card.Body>
                 <Col gap="4">
-                    <Chat align="start">
+                    <Chat start>
                         <ChatBubble color="primary">Primary bubble</ChatBubble>
                     </Chat>
-                    <Chat align="end">
+                    <Chat end>
                         <ChatBubble color="secondary">Secondary bubble</ChatBubble>
                     </Chat>
-                    <Chat align="start">
+                    <Chat start>
                         <ChatBubble color="accent">Accent bubble</ChatBubble>
                     </Chat>
-                    <Chat align="end">
+                    <Chat end>
                         <ChatBubble color="info">Info bubble</ChatBubble>
                     </Chat>
-                    <Chat align="start">
+                    <Chat start>
                         <ChatBubble color="success">Success bubble</ChatBubble>
                     </Chat>
-                    <Chat align="end">
+                    <Chat end>
                         <ChatBubble color="warning">Warning bubble</ChatBubble>
                     </Chat>
-                    <Chat align="start">
+                    <Chat start>
                         <ChatBubble color="error">Error bubble</ChatBubble>
                     </Chat>
                 </Col>
@@ -177,8 +177,9 @@ const Demo = component(({ signal }) => {
         chat.newMessage = '';
     };
     
-    const handleKeyPress = (e) => {
-        if (e.key === 'Enter') sendMessage();
+    const handleSubmit = (e: Event) => {
+        e.preventDefault();
+        sendMessage();
     };
     
     return () => (
@@ -186,7 +187,7 @@ const Demo = component(({ signal }) => {
             <Card.Body>
                 <Col gap="4" maxHeight="400px" class="overflow-y-auto">
                     {chat.messages.map(msg => (
-                        <Chat align={msg.mine ? 'end' : 'start'}>
+                        <Chat end={msg.mine}>
                             <ChatImage placeholder={msg.avatar} bgColor={msg.mine ? 'primary' : 'secondary'} />
                             <ChatHeader name={msg.sender} time={msg.time} />
                             <ChatBubble color={msg.mine ? 'primary' : undefined}>
@@ -198,16 +199,17 @@ const Demo = component(({ signal }) => {
             </Card.Body>
             
             <Divider />
-            <Row gap="2" padding="4">
-                <Flex grow>
-                    <Input 
-                        model={() => chat.newMessage}
-                        placeholder="Type a message..."
-                        onKeyPress={handleKeyPress}
-                    />
-                </Flex>
-                <Button variant="primary" onClick={sendMessage}>Send</Button>
-            </Row>
+            <form onSubmit={handleSubmit}>
+                <Row gap="2" padding="4">
+                    <Flex grow>
+                        <Input
+                            model={() => chat.newMessage}
+                            placeholder="Type a message..."
+                        />
+                    </Flex>
+                    <Button variant="primary" type="submit">Send</Button>
+                </Row>
+            </form>
         </Card>
     );
 });
@@ -226,14 +228,14 @@ const Demo = component(() => {
         <Card>
             <Card.Body>
                 <Col gap="4">
-                    <Chat align="start">
+                    <Chat start>
                         <ChatImage placeholder="JD" />
                         <ChatBubble>Hey!</ChatBubble>
                         <ChatBubble>I have a question about the project.</ChatBubble>
                         <ChatBubble>Are you available for a quick call?</ChatBubble>
                     </Chat>
                     
-                    <Chat align="end">
+                    <Chat end>
                         <ChatImage placeholder="ME" bgColor="secondary" />
                         <ChatBubble>Hi!</ChatBubble>
                         <ChatBubble>Yes, give me 5 minutes.</ChatBubble>
@@ -258,7 +260,7 @@ const Demo = component(() => {
         <Card>
             <Card.Body>
                 <Col gap="4">
-                    <Chat align="start">
+                    <Chat start>
                         <ChatImage placeholder="JD" />
                         <ChatHeader>John Doe</ChatHeader>
                         <ChatBubble>Check out this view from my hike!</ChatBubble>
@@ -272,7 +274,7 @@ const Demo = component(() => {
                         <ChatFooter>Sent at 3:45 PM</ChatFooter>
                     </Chat>
                     
-                    <Chat align="end">
+                    <Chat end>
                         <ChatImage placeholder="ME" bgColor="secondary" />
                         <ChatBubble color="primary">That's beautiful! 😍</ChatBubble>
                     </Chat>
@@ -291,7 +293,8 @@ render(<Demo />, "#sandbox");
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `align` | `'start' \| 'end'` | `'start'` | Bubble alignment |
+| `start` | `boolean` | `true` | Align the bubble to the start |
+| `end` | `boolean` | `false` | Align the bubble to the end |
 | `class` | `string` | - | Additional CSS classes |
 
 ### Chat Slots

@@ -22,8 +22,8 @@ When rendering lists, SignalX needs to understand which elements correspond betw
 
 Add the `key` prop to elements in a list:
 
-```tsx live
-import { component } from 'sigx';
+```tsx preview code live
+import { component, render } from 'sigx';
 
 const TodoList = component(({ signal }) => {
     const todos = signal([
@@ -40,6 +40,8 @@ const TodoList = component(({ signal }) => {
         </ul>
     );
 });
+
+render(<TodoList />, "#sandbox");
 ```
 
 ## Key Requirements
@@ -119,32 +121,34 @@ Keys can be strings or numbers:
 
 Changing a component's key forces it to unmount and remount with fresh state:
 
-```tsx live
-import { component } from 'sigx';
+```tsx preview code live
+import { component, render, type Define } from 'sigx';
+
+const StepForm = component<Define.Prop<'step', number>>(({ props, signal }) => {
+    // This state resets when the key changes
+    const form = signal({ answer: '' });
+
+    return () => (
+        <label>
+            Step {props.step}: <input model={() => form.answer} placeholder="Type, then go on" />
+        </label>
+    );
+});
 
 const FormWizard = component(({ signal }) => {
     const step = signal(1);
-    
+
     return () => (
         <div>
             {/* Changing key resets the form state */}
-            <StepForm key={step()} step={step()} />
-            
-            <button onClick={() => step.v++}>Next Step</button>
+            <StepForm key={step.value} step={step.value} />
+
+            <button onClick={() => step.value++}>Next Step</button>
         </div>
     );
 });
 
-const StepForm = component(({ props, signal }) => {
-    // This state resets when the key changes
-    const formData = signal({});
-    
-    return () => (
-        <form>
-            {/* Form fields for step {props.step} */}
-        </form>
-    );
-});
+render(<FormWizard />, "#sandbox");
 ```
 
 This pattern is useful for:
@@ -158,7 +162,7 @@ SignalX provides helpful warnings in development mode for actual bugs:
 
 ### Duplicate Key Warning
 
-```tsx live
+```tsx
 // ⚠️ Warning: Duplicate key "1" detected
 <ul>
     <li key="1">First</li>
@@ -188,9 +192,9 @@ Any list that can change (items added, removed, or reordered) should use keys:
 
 If your data doesn't have IDs, generate them when the data is created, not during rendering:
 
-```tsx live
+```tsx
 // ✅ Good - generate IDs when creating data
-function addTodo(text) {
+function addTodo(text: string) {
     todos.push({
         id: crypto.randomUUID(),  // or use a counter
         text
