@@ -1,6 +1,6 @@
 ---
 title: "Select"
-description: "The @sigx/zero Select component — a single-value listbox on the APG select-only combobox pattern, rendering trigger / value / indicator / popup / group / item parts with typeahead, option groups and an options sugar."
+description: "The @sigx/zero Select component — a listbox on the APG select-only combobox pattern that takes items as data or as hand-written parts, holds the chosen item, value or array in its model, and posts through a real hidden select."
 layout: docs
 category: ["Components", "Form controls"]
 order: 308
@@ -8,11 +8,12 @@ order: 308
 
 # Select
 
-<p class="lede">A single-value listbox: the WAI-ARIA select-only combobox pattern. Focus stays
-on the trigger button and the highlighted option is conveyed through `aria-activedescendant`;
-the popup is a native popover positioned against the trigger, and a hidden input posts the
-value. What zero adds is the anatomy — the trigger, the popup and every option carry stable
-`data-*` hooks for a design system to style.</p>
+<p class="lede">A listbox behind a button: the WAI-ARIA select-only combobox pattern. Pass your
+data as `items` and the model holds the item that was picked, or write the options yourself.
+Focus stays on the trigger and the highlighted option is conveyed through
+`aria-activedescendant`; the popup is a native popover positioned against the trigger, and a
+real, visually hidden `<select>` posts the value. Every part carries stable `data-*` hooks for
+a design system to style.</p>
 
 ## Import
 
@@ -21,11 +22,167 @@ import { Select } from '@sigx/zero/select';
 ```
 
 `Select` is a compound: `Select.Root`, `Select.Trigger`, `Select.Value`, `Select.Indicator`,
-`Select.Popup`, `Select.Group`, `Select.GroupLabel`, `Select.Item`. It is also re-exported
-from the `@sigx/zero` root, together with `selectAnatomy`, `useSelectContext` and
-`useSelectGroupContext`.
+`Select.ClearTrigger`, `Select.Popup`, `Select.Group`, `Select.GroupLabel`, `Select.Item`,
+`Select.Separator`. It is also re-exported from the `@sigx/zero` root, together with
+`selectAnatomy`, `useSelectContext` and `useSelectGroupContext`.
 
 ## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Field } from '@sigx/zero/field';
+import { Select } from '@sigx/zero/select';
+
+const fruits = ['Apple', 'Banana', 'Cherry'];
+
+const FruitPicker = component(({ signal }) => {
+    const state = signal({ fruit: null as string | null });
+
+    return () => (
+        <Field.Root>
+            <Field.Label>Fruit</Field.Label>
+            <Select.Root
+                items={fruits}
+                model={() => state.fruit}
+                placeholder="Pick a fruit…"
+                name="fruit"
+            />
+        </Field.Root>
+    );
+});
+```
+
+With `items` and no children, the root renders the whole composition: the trigger with its
+value and indicator, and a popup with one item per entry. They are the same parts you would
+write by hand, so recipes, typeahead and the keyboard see no difference.
+
+`model={() => state.fruit}` binds the selection both ways. **Nothing selected is `null`** — a
+root with `items` never writes an empty string. Leave the model off and pass `defaultValue` to
+keep the state inside the component; `valueChange` fires either way. See
+[Models](/zero/docs/models/).
+
+### Items that are objects
+
+```tsx
+import { component } from 'sigx';
+import { Select } from '@sigx/zero/select';
+
+interface Country { code: string; name: string; region: string; closed?: boolean }
+
+const countries: Country[] = [
+    { code: 'se', name: 'Sweden', region: 'Nordics' },
+    { code: 'no', name: 'Norway', region: 'Nordics' },
+    { code: 'pt', name: 'Portugal', region: 'Iberia', closed: true },
+];
+
+const CountryPicker = component(({ signal }) => {
+    const state = signal({ country: null as Country | null });
+
+    return () => (
+        <Select.Root
+            items={countries}
+            itemKey={(c) => c.code}
+            itemLabel={(c) => c.name}
+            itemGroup={(c) => c.region}
+            itemDisabled={(c) => !!c.closed}
+            model={() => state.country}
+            placeholder="Pick a country…"
+        />
+    );
+});
+```
+
+The component is generic over the item: `T` is inferred from `items`, each accessor receives a
+`T`, and **the model holds the item itself**.
+
+| Accessor | What it answers | Default |
+|---|---|---|
+| `itemKey` | The item's string identity: its DOM id and the value the form posts. Unique, and not empty. | the item's `value` or `id`, or a primitive item itself |
+| `itemLabel` | The text shown, and searched by typeahead. | the item's `label`, else the key |
+| `itemDisabled` | Whether the option can be picked. | `item.disabled === true` |
+| `itemGroup` | The heading the item belongs under. Items that share one render together, in first-appearance order. | no groups |
+| `itemValue` | What the model holds instead of the item — see below. | the item |
+
+### Holding an id instead of the item
+
+```tsx
+import { component } from 'sigx';
+import { Select } from '@sigx/zero/select';
+
+const modes = [
+    { value: 'ask', label: 'Ask every time' },
+    { value: 'allow', label: 'Allow' },
+    { value: 'deny', label: 'Deny' },
+];
+
+const ModePicker = component(({ signal }) => {
+    const state = signal({ mode: 'ask' as string | null });
+
+    return () => (
+        <Select.Root items={modes} itemValue={(m) => m.value} model={() => state.mode} />
+    );
+});
+```
+
+`itemValue` says what the model holds, and types it: a `{ value, label }` list bound to a
+`string | null` needs it. Return a primitive, such as an id or a code. For a model of objects
+leave it off; the item is matched by its key.
+
+### Several selections
+
+```tsx
+import { component } from 'sigx';
+import { Select } from '@sigx/zero/select';
+
+const toppings = ['Basil', 'Olives', 'Capers', 'Anchovies'];
+
+const Toppings = component(({ signal }) => {
+    const state = signal({ picked: ['Basil'] as string[] });
+
+    return () => (
+        <Select.Root
+            multiple
+            items={toppings}
+            model={() => state.picked}
+            placeholder="No toppings"
+            name="topping"
+        />
+    );
+});
+```
+
+Under `multiple` the model is an array — of items, or of whatever `itemValue` returns — and
+nothing selected is `[]`. Picking an option toggles it and keeps the popup open, `Select.Value`
+joins the labels, and the form posts one `topping` field per selection.
+
+### Items that arrive later
+
+`items` may be `undefined` on the first render, so a list that is still loading binds directly:
+
+```tsx
+<Select.Root items={query.data} itemKey={(c) => c.id} itemLabel={(c) => c.name} model={() => state.country} />
+```
+
+The root takes the data when it arrives. Until then it renders no parts of its own, so there
+is nothing to click. To keep a trigger on screen while the list loads, pass `[]` instead:
+`items={query.data ?? []}`.
+
+### Your own content for an option
+
+```tsx
+<Select.Root
+    items={people}
+    itemKey={(p) => p.id}
+    itemLabel={(p) => p.name}
+    model={() => state.assignee}
+    slots={{ item: ({ item }) => <><Avatar person={item} /> {item.name}</> }}
+/>
+```
+
+The `item` slot replaces what a generated option shows. `itemLabel` is still what
+`Select.Value` displays and typeahead searches.
+
+### Writing the options by hand
 
 ```tsx
 import { component } from 'sigx';
@@ -41,8 +198,13 @@ const FruitPicker = component(({ signal }) => {
                 <Select.Indicator />
             </Select.Trigger>
             <Select.Popup>
+                <Select.Group>
+                    <Select.GroupLabel>Citrus</Select.GroupLabel>
+                    <Select.Item value="lime">Lime</Select.Item>
+                    <Select.Item value="lemon">Lemon</Select.Item>
+                </Select.Group>
+                <Select.Separator />
                 <Select.Item value="apple">Apple</Select.Item>
-                <Select.Item value="banana">Banana</Select.Item>
                 <Select.Item value="cherry" disabled>Cherry</Select.Item>
             </Select.Popup>
         </Select.Root>
@@ -50,65 +212,44 @@ const FruitPicker = component(({ signal }) => {
 });
 ```
 
-`model={() => state.fruit}` binds the selected value both ways — picking an option writes
-`state.fruit`, and writing `state.fruit` selects the option. Leave the model off and pass
-`defaultValue` to keep the state inside the component; `valueChange` fires either way. The
-empty string is "nothing selected": `Select.Value` shows the `placeholder` and the trigger
-carries `data-placeholder`. See [Models](/zero/docs/models/).
+Without `items` the model is a `string`: the `value` of the picked `Select.Item`, and `''` for
+nothing selected (a `string[]` under `multiple`). Children win entirely when both are given:
+`items` is ignored, never merged. An item valued `''` throws in single mode, because the empty
+string stands for "nothing selected".
 
-### Option groups
+`Select.Group` is the `<optgroup>` equivalent: `role="group"` inside the listbox, named by its
+`Select.GroupLabel` while one is rendered. Labels and separators never register as options, so
+typeahead and the arrow keys walk straight past them.
 
-```tsx
-<Select.Popup>
-    <Select.Group>
-        <Select.GroupLabel>Citrus</Select.GroupLabel>
-        <Select.Item value="lime">Lime</Select.Item>
-        <Select.Item value="lemon">Lemon</Select.Item>
-    </Select.Group>
-    <Select.Item value="apple">Apple</Select.Item>
-</Select.Popup>
-```
+### Opening it from outside
 
-`Select.Group` is the `<optgroup>` equivalent: `role="group"` inside the listbox, named by
-its `Select.GroupLabel` through `aria-labelledby` while one is rendered — a group without a
-label stays anonymous rather than referencing a missing id. Labels never register as options,
-so typeahead and the arrow-key highlight walk straight through group boundaries.
-
-### The options sugar
+`model:open` binds the popup's open state, with `defaultOpen` and `openChange` beside it:
 
 ```tsx
-<Field.Root>
-    <Field.Label>Fruit</Field.Label>
-    <Select.Root
-        model={() => state.fruit}
-        placeholder="Pick a fruit…"
-        options={[
-            { value: 'apple', label: 'Apple' },
-            { value: 'lime', group: 'Citrus' },
-            { value: 'lemon', label: 'Lemon', group: 'Citrus', disabled: true },
-        ]}
-    />
-</Field.Root>
+<Select.Root items={fruits} model={() => state.fruit} model:open={() => state.open} />
 ```
-
-With no slot children, `options` renders the full default composition — `Trigger(Value,
-Indicator)` and a `Popup` with one `Item` per entry, a `Group` + `GroupLabel` per distinct
-`group` in first-appearance order, `label` defaulting to `value` — through the same compound
-parts you would write by hand, so recipes, typeahead and the highlight see exactly what
-hand-written items produce. Slot children win entirely when both are given: the array is
-ignored, never merged, so a custom trigger means hand-writing the popup too.
-
-The generated trigger carries no `aria-label`. Name an options-driven Select through a
-[Field](/zero/docs/components/field/) — its label lands on the trigger via the field's control
-id — or write the trigger yourself with `label`.
 
 ### Naming the trigger
 
 `role="combobox"` prohibits name-from-content, so the value or placeholder text inside the
-trigger can never name it. Outside a Field, pass `label` on `Select.Trigger`; inside a Field,
-omit it — `aria-label` would override the field's visible label. Inside a Field the trigger
-also adopts the field's control id and announces `aria-invalid`, `aria-required` and
-`aria-describedby` from the field context.
+trigger can never name it. Put the Select in a [Field](/zero/docs/components/field/), whose
+label lands on the trigger, or write the trigger yourself and pass `label`. Inside a Field omit
+`label`: `aria-label` would override the visible label. The trigger generated from `items`
+carries no name of its own.
+
+### In a form
+
+With a `name`, the root renders a real, visually hidden `<select>` with the selection in it, so
+the control posts like a native one — the `itemKey` of each selected item.
+
+- `required` is a constraint the browser checks. Submitting with nothing selected fails, and
+  focus lands on the trigger.
+- A disabled select does not post, and without a `name` nothing posts.
+- `form="id"` associates it with a form elsewhere on the page.
+- The form's `reset()` restores `defaultValue`.
+- `readonly` keeps the trigger focusable; it does not open and no key changes the value.
+
+`disabled`, `invalid`, `required` and `readonly` are each the prop or the Field's.
 
 ### Rendering the trigger or an item as your own element
 
@@ -125,48 +266,77 @@ ARIA and pointer wiring land on your element.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required` | Carries the variant axes. |
-| `trigger` | `button` | `open` \| `closed` | `disabled`, `invalid`, `focus-visible`, `placeholder`, `pressed`, `press-animating` | `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). `asChild`. |
-| `value` | `span` | — | `placeholder` | The selected option's text, or the placeholder. Inside `trigger`. |
-| `indicator` | `span` | `open` \| `closed` | — | `aria-hidden`; defaults to a chevron glyph. Inside `trigger`. |
-| `popup` | `div` | `open` \| `closed` | — | `role="listbox"`, `popover="auto"`, `aria-labelledby` the trigger. `data-placement` on every placement. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly` | Carries the variant axes. |
+| `trigger` | `button` | `open` \| `closed` | `disabled`, `invalid`, `readonly`, `focus-visible`, `placeholder`, `pressed`, `press-animating`, `clearable` | `role="combobox"`, `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). `asChild`. |
+| `value` | `span` | — | `placeholder`, `clearable` | The selected labels, or the placeholder. Inside `trigger`. |
+| `indicator` | `span` | `open` \| `closed` | `clearable` | `aria-hidden`; defaults to a chevron glyph. Inside `trigger`. |
+| `clear-trigger` | `button` | — | `focus-visible` | Rendered while something is selected and the select is editable. Beside `trigger`. |
+| `popup` | `div` | `open` \| `closed` | — | `role="listbox"`, `popover="auto"`, `aria-labelledby` the trigger, `aria-multiselectable` under `multiple`. `data-placement` on every placement. |
 | `group` | `div` | — | — | `role="group"`, `aria-labelledby` its label while one is rendered. Inside `popup`. |
 | `group-label` | `div` | — | — | No role — it stays in the accessibility tree to name the group. Inside `group`. |
+| `group-heading` | `div` | — | — | A group's heading as a row of a windowed list (`virtual`). `aria-hidden`; its options name it. Inside `popup`. |
 | `item` | `div` | — | `selected`, `highlighted`, `disabled`, `pressed`, `press-animating` | `role="option"`, `aria-selected`, `aria-disabled`. Pointer-only press feedback. `asChild`. |
-| `item-indicator` | `span` | — | `selected` | `aria-hidden`; rendered inside the selected item only. |
-| `hidden-input` | `input` | — | — | `type="hidden"`, carries `name` and the value for form posts. |
+| `item-indicator` | `span` | — | `selected` | `aria-hidden`; rendered inside a selected item only. |
+| `separator` | `div` | — | — | `role="separator"`, `aria-hidden`. Inside `popup`. |
+| `spacer` | `div` | — | — | Stands in for the rows a windowed list does not render. Inside `popup`. |
+| `hidden-input` | `select` | — | — | The posted value: a real, visually hidden `<select>`, `multiple` under `multiple`. Rendered only while `name` is set. |
 
 Every part carries `data-scope="select"` and `data-part="<part>"`. The **root** is the carrier
-part for the variant axes. The popup is positioned against the trigger through the
+part for the variant axes. While nothing is selected, `trigger` and `value` carry
+`data-placeholder`; `clearable` is there while a clear button renders, so a skin can make room
+for it.
+
+The popup is positioned against the trigger through the
 [positioning behavior](/zero/docs/behaviors/#positioning) and reports its resolved side as
-`data-placement`; it opens and closes through the native popover API, so a light-dismiss
-click is a native toggle that syncs back into the model. The keyboard highlight scrolls its
-item into view — `aria-activedescendant` moves no real focus, so nothing would scroll
-natively. See [The anatomy contract](/zero/docs/anatomy-contract/).
+`data-placement`; it opens and closes through the native popover API, so a light-dismiss click
+is a native toggle that syncs back into the model. The keyboard highlight scrolls its item into
+view — `aria-activedescendant` moves no real focus, so nothing would scroll natively. See
+[The anatomy contract](/zero/docs/anatomy-contract/).
 
 ## Props
 
 ### `Select.Root`
 
+What `model`, `defaultValue` and `valueChange` carry follows the other props:
+
+| | Single | `multiple` |
+|---|---|---|
+| `items` | `T \| null` | `T[]` |
+| `items` + `itemValue` | `V \| null` | `V[]` |
+| hand-written items | `string` (`''` is nothing) | `string[]` |
+
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `model` | `string` | — | Two-way binding of the selected item's `value`; `''` is nothing selected. |
-| `defaultValue` | `string` | `''` | Initial value when uncontrolled. |
-| `valueChange` | event `(value: string)` | — | Fires whenever the selection changes. |
+| `model` | see above | — | Two-way binding of the selection. |
+| `defaultValue` | the model's type | nothing selected | Initial selection when uncontrolled, and what a form reset restores. |
+| `valueChange` | event | — | Fires whenever the selection changes. |
+| `model:open` | `boolean` | — | Two-way binding of the popup's open state. |
+| `defaultOpen` | `boolean` | `false` | Initial open state when uncontrolled. |
 | `openChange` | event `(open: boolean)` | — | Fires whenever the popup opens or closes. |
-| `placeholder` | `string` | — | Text `Select.Value` shows while the value is empty. |
-| `name` | `string` | — | Form field name, rendered on the hidden input. |
-| `required` | `boolean` | `false` | Renders `data-required` and `aria-required` on the trigger. |
-| `invalid` | `boolean` | `false` | Renders `data-invalid` and `aria-invalid`. |
-| `disabled` | `boolean` | `false` | Inert; renders `data-disabled` on root and trigger. |
+| `items` | `ReadonlyArray<T> \| undefined` | — | The options as data. Renders the default composition when there are no children. |
+| `itemKey` / `itemLabel` | `(item: T) => string` | see [above](#items-that-are-objects) | The item's identity, and its text. |
+| `itemDisabled` | `(item: T) => boolean` | `item.disabled === true` | Whether the option can be picked. |
+| `itemGroup` | `(item: T) => string \| undefined` | — | The group the option belongs to. |
+| `itemValue` | `(item: T) => V` | the item | What the model holds. |
+| `multiple` | `boolean` | `false` | Several selections; the model is an array. |
+| `placeholder` | `string` | — | Text `Select.Value` shows while nothing is selected. |
+| `clearable` | `boolean` | `false` | With `items`: render a clear button beside the trigger. By hand, write `Select.ClearTrigger`. |
+| `name` | `string` | — | Form field name; renders the `hidden-input` part. |
+| `form` | `string` | — | Associates the hidden select with a `<form>` by id. |
+| `required` | `boolean` | `false` | A constraint on the hidden select; renders `data-required`, and `aria-required` on the trigger. |
+| `invalid` | `boolean` | `false` | Renders `data-invalid`, and `aria-invalid` on the trigger. |
+| `readonly` | `boolean` | `false` | Focusable but not changeable; renders `data-readonly`. |
+| `disabled` | `boolean` | `false` | Inert; renders `data-disabled` on root and trigger. Never posts. |
 | `placement` | `Placement` | `'bottom-start'` | Preferred popup side and alignment. |
+| `collisionPadding` | `number` | `8` | Space, in px, the popup keeps from the viewport's edges. |
+| `alignOffset` | `number` | `0` | Offset, in px, along the trigger from a `-start` / `-end` alignment. |
 | `positionStrategy` | `PositionStrategy` | fixed positioning | How the popup is placed against the trigger. |
-| `options` | `ReadonlyArray<OptionInput>` | — | `{ value, label?, disabled?, group? }[]`; renders the default composition when there are no slot children. |
+| `virtual` | `ListboxWindowing` | — | Render only the options near the scroll position. Takes `virtualListbox` from `@sigx/zero/virtual-listbox`, and needs `items`. |
+| `estimateItemSize` | `number` | `36` | Under `virtual`: an option's height, in px, before it is measured. |
+| `item` slot | `{ item: T }` | the label | Content of a generated option. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
-
-Field context (`disabled`, `invalid`, `required`, `aria-describedby`, the control id) is
-merged with the props: a Select inside a `Field.Root` with `invalid` set is invalid.
+| `aria-*` / `data-*` / `id` / `title` / `role` | HTML attributes | — | [Forwarded](/zero/docs/accessibility/#attribute-pass-through) to the root. |
 
 ### `Select.Trigger`
 
@@ -178,12 +348,15 @@ merged with the props: a Select inside a `Field.Root` with `invalid` set is inva
 
 ### `Select.Value`
 
-Only `class`. Its default slot receives `{ value }` for custom rendering; without one it
-renders the selected item's text (or `textValue`), or the placeholder while empty.
+Its default slot receives `{ value, items }` for custom rendering: the model's value, and the
+selected items (the `value` strings of hand-written ones). Without a slot it renders the
+selected labels, or the placeholder.
 
-### `Select.Indicator`, `Select.Popup`, `Select.Group`, `Select.GroupLabel`
+### `Select.ClearTrigger`
 
-Only `class`. The indicator's default content is a chevron glyph.
+A button that clears the selection and returns focus to the trigger. Write it beside
+`Select.Trigger`, not inside it. `label` replaces its name, `Clear selection`; the default slot
+replaces the `×`.
 
 ### `Select.Item`
 
@@ -195,6 +368,11 @@ Only `class`. The indicator's default content is a chevron glyph.
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
 
+### The other parts
+
+`Select.Indicator`, `Select.Popup`, `Select.Group`, `Select.GroupLabel` and `Select.Separator`
+take `class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
 ## Keyboard
 
 Focus stays on the trigger throughout; options never receive focus.
@@ -202,11 +380,12 @@ Focus stays on the trigger throughout; options never receive focus.
 | Key | Action |
 |---|---|
 | ArrowDown / ArrowUp, Enter, Space (closed) | Open the popup; the highlight lands on the selected option, else the first enabled one. |
-| Printable characters (closed) | Typeahead selects the matching option directly. |
+| Printable characters (closed) | Typeahead selects the matching option. Under `multiple` it opens the popup on the match instead. |
 | ArrowDown / ArrowUp (open) | Move the highlight to the next / previous enabled option. |
 | Home / End (open) | Highlight the first / last enabled option. |
+| PageUp / PageDown (open) | Under `virtual`, move the highlight by a page. |
 | Printable characters (open) | Typeahead moves the highlight. |
-| Enter / Space (open) | Select the highlighted option and close. |
+| Enter / Space (open) | Select the highlighted option and close. Under `multiple`, toggle it and stay open. |
 | Escape | Close without changing the value. |
 | Tab | Close and leave; the value is unchanged. |
 
@@ -219,12 +398,11 @@ Focus stays on the trigger throughout; options never receive focus.
 
 `@sigx/zero-basic` wires a `variant` on the select scope with `outline` as the default, so
 `<Select.Root variant="ghost">` is styled there; under `@sigx/zero-daisyui`'s `/register`
-import the prop is absent. Both style the trigger, value, indicator, popup, group label and
-item parts, including the `open` / `closed` transitions on `popup` and the `highlighted` /
-`selected` item flags. See [Typed vocabulary](/zero/docs/typed-vocabulary/).
+import the prop is absent. Both style the `open` / `closed` transitions on `popup` and the
+`highlighted` / `selected` item flags. See [Typed vocabulary](/zero/docs/typed-vocabulary/).
 
 ## Related
 
-[Native Select](/zero/docs/components/native-select/) for the platform picker,
 [Combobox](/zero/docs/components/combobox/) for an editable input over a filtered list,
+[Radio Group](/zero/docs/components/radio-group/) when every option should be visible,
 [Field](/zero/docs/components/field/) for labelling.

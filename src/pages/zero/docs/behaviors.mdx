@@ -20,21 +20,37 @@ import {
     createDismissable, createAnchorPosition, pointAnchor, fixedPositionStrategy,
     createPressFeedback, createSpinPress,
     createFocusRestore, focusFirst, getTabbables, isFocusVisible,
-    useFieldContext, provideFieldContext, segmentOptions,
+    useFieldContext, provideFieldContext, createFormControl, onFormReset,
+    createCollection, createListbox, createListboxItem, syncPopover,
     createVirtualList, createAutosize,
 } from '@sigx/zero/behaviors';
 ```
 
 `@sigx/zero/behaviors/core` is the platform-neutral subset — controllable state, ids, the
-field context, option segmentation and the list controller with its element type left open —
-importable without `lib.dom`. See [Lynx](/zero/docs/lynx/).
+field context and form contract, collections, the listbox core and the list controller with its
+element type left open — importable without `lib.dom`. See [Lynx](/zero/docs/lynx/).
 
 ## Controllable state
 
 `createControllableState(getModel, defaultValue, onChange)` is the primitive behind every
 [`model`](/zero/docs/models/): it reads and writes through the bound model when there is one
 and through an internal signal otherwise, and fires `onChange` on every actual change in both
-modes.
+modes. What it returns is a sigx `Model<T>`: hand it to the native control you render
+(`<input model={state}>`) and sigx writes back.
+
+Its relatives cover the cases around it:
+
+- `namedModel<T>(props['model:open'])` gives a named model its plain type. TypeScript splits a
+  `boolean` one into two, which `createControllableState` cannot take.
+- `derivedModel(read, write)` is a model over a projection of the state: a slider's one number
+  over a `number | number[]` model.
+- `createInertState(initial)` is the stand-in state a context's fallback holds, for a part
+  rendered outside its Root.
+- `timingModifiers(modifiers)` keeps only `lazy`, `debounce` and other timing modifiers. A
+  component that takes `modelModifiers` passes the result to its inner element; the transforms
+  (`trim`, `number`) have already run at the component's own boundary. In uncontrolled mode they
+  run when you pass `{ modifiers: () => props.modelModifiers }` as the fourth argument of
+  `createControllableState`.
 
 ## SSR-safe ids
 
@@ -163,10 +179,73 @@ wherever the pointer is released, and dragging off the trigger stops the repeat.
 ## Field context
 
 `useFieldContext()` / `provideFieldContext(ctx)` carry a [`Field`](/zero/docs/components/field/)'s
-control id and its `disabled` / `invalid` / `required` flags to the control inside it, plus
-`aria-describedby` for its description and error, and the Field's `size()`, which a control
+control id and its `disabled` / `invalid` / `required` / `readonly` flags to the control inside
+it, plus `aria-describedby` for its description and error, and the Field's `size()`, which a control
 with no `size` of its own renders. Outside a Field the injectable falls back
 to an inert context, so a bare control still renders.
+
+## Form participation
+
+`createFormControl({ props, idBase })` is what every zero control that takes a `name` is built
+on. It joins the control's own props with the Field and the Fieldset around it, so you don't
+repeat that per component:
+
+```tsx
+import { component, onMounted, onUnmounted, type Define } from 'sigx';
+import { createControllableState, createFormControl, onFormReset, type FormControlProps } from '@sigx/zero/behaviors';
+
+type PinProps = FormControlProps
+    & Define.Prop<'defaultValue', string, false>
+    & Define.Event<'valueChange', string>
+    & Define.Model<string>;
+
+export const Pin = component<PinProps>(({ props, emit }) => {
+    const fc = createFormControl({ props: () => props, idBase: 'acme-pin' });
+    const state = createControllableState<string>(
+        () => props.model,
+        props.defaultValue ?? '',
+        (value) => emit('valueChange', value),
+    );
+    let input: HTMLInputElement | null = null;
+    let detach: (() => void) | undefined;
+    onMounted(() => { detach = onFormReset(() => input, () => { state.value = props.defaultValue ?? ''; }); });
+    onUnmounted(() => detach?.());
+
+    return () => (
+        <div data-scope="pin" data-part="root" {...fc.flags()}>
+            <input
+                ref={(el) => { input = el; }}
+                id={fc.controlId()}
+                aria-describedby={fc.describedBy()}
+                aria-invalid={fc.invalid() ? 'true' : undefined}
+                required={fc.required()}
+                readOnly={fc.readonly()}
+                inputMode="numeric"
+                model={state}
+                {...fc.hiddenAttrs()}
+            />
+        </div>
+    );
+});
+```
+
+- `disabled()`, `invalid()`, `required()` and `readonly()` are the control's own prop **or** the
+  Field's; all but `required` also take the Fieldset's. `flags()` is the first three as
+  `data-*`.
+- `controlId()`, `labelId()` and `describedBy()` are the Field's ids inside one, and the
+  control's own (or none) outside.
+- `axisAttrs()` is `variantAttrs` of the props, with `size` falling back to the Field's.
+- `hiddenAttrs()` is `name`, `form` and `disabled` for the element that posts. A control that
+  posts through a hidden element renders it only while `hasName()`.
+- `reportValidity(report, onUnmounted)` tells the Field which element the browser validates, the
+  value, and where focus goes. That is what `Field.Root`'s `validate` and `Field.Error`'s `match`
+  work from.
+
+`onFormReset(getEl, restore)` runs `restore` after the form that owns the element resets; call it
+from `onMounted` and its return value from `onUnmounted`. `VISUALLY_HIDDEN_STYLE` is the inline
+style for a native control that posts and takes focus but is not seen.
+
+`FormControlProps` types what it reads: `name`, `form`, the four flags and the variant axes.
 
 ## Long lists
 
@@ -176,10 +255,12 @@ not rendered become the list's block padding. Call it from the setup of the comp
 renders the rows (it throws outside one).
 
 ```tsx
-import { component } from 'sigx';
+import { component, type Define } from 'sigx';
 import { createVirtualList } from '@sigx/zero/behaviors';
 
-const Transcript = component(({ props }) => {
+type TranscriptProps = Define.Prop<'messages', { id: string; text: string }[]>;
+
+const Transcript = component<TranscriptProps>(({ props }) => {
     const v = createVirtualList({
         count: () => props.messages.length,
         key: (i) => props.messages[i]!.id,
@@ -192,7 +273,7 @@ const Transcript = component(({ props }) => {
                 style="overflow-y: auto; height: 30rem">
                 <ol ref={v.listRef} style={`padding-block: ${v.before()}px ${v.after()}px`}>
                     {v.rows().map((row) => (
-                        <li key={row.key} ref={v.measureRef(row.key)}>{/* props.messages[row.index] */}</li>
+                        <li key={row.key} ref={v.measureRef(row.key)}>{props.messages[row.index]!.text}</li>
                     ))}
                 </ol>
             </div>
@@ -230,8 +311,8 @@ whole list.
 - **Stick to bottom.** Under `stickToBottom`, appends and a growing last row keep the end in
   view until the reader scrolls up — only an upward scroll lets go, so content arriving faster
   than scroll events is never mistaken for the reader leaving. `following()` says whether it
-  is following; scrolling back to within `threshold` of the end, or `scrollToEnd()`, resumes
-  it.
+  is following. Scrolling down to within `threshold` of the end, or `scrollToEnd()`, resumes
+  it; a small upward scroll that stays within `threshold` does not.
 - **`scrollToIndex(i, align)`** (`'start' | 'center' | 'end' | 'auto'`, default `auto`) jumps
   to a row that may never have been measured and keeps it in place while the rows around it
   measure.
@@ -253,9 +334,30 @@ measures `scrollHeight` and writes the height inline. It returns `{ refresh(), d
 `refresh()` re-measures after the value changed without an `input` event (a model write, a
 form reset).
 
-## Option segmentation
+## Collections and listboxes
 
-`segmentOptions(options)` turns the `options` array Select, NativeSelect and Combobox accept
-(`{ value, label?, disabled?, group? }[]`) into ordered groups — one per distinct `group` in
-first-appearance order, ungrouped options in a group of their own — the shape the default
-composition renders from.
+Select and Combobox are built from three pieces you can use for a listbox of your own.
+
+`createCollection(options)` holds the items as data. An item has two identities:
+
+- its **key**, a string: what a form posts, and what the DOM ids and typeahead use. `itemKey`
+  sets it; the default is a primitive's text, or an object's `value` or `id`;
+- its **value**: what the model holds. `itemValue` sets it; the default is the item itself.
+
+`itemLabel`, `itemDisabled` and `itemGroup` are the other accessors. `segments()` is the list cut
+into groups, in the order they first appear (`segmentBy(items, groupOf)` does the same for an
+array). `items` is a function, so the list can change, or be `undefined` while it loads. Items
+written as JSX register themselves into the same collection with `register()`; `mode()` says
+which kind a list is, and the `mode` option decides it when that can change later.
+
+`createListbox({ collection, selection, idBase, isOpen, … })` adds selection, filtering,
+highlight and typeahead: `visibleItems()`, `select(key)`, `isSelected(key)`, `move(step)`,
+`displayText()`, `activeDescendant(open)`. `selection` is the model, `multiple` makes it an
+array, and `filter` replaces the default contains-match on the label (`false` shows every item,
+for a list the server filters). `emptyValue` is what `clear()` writes: `''` by default, `null`
+for a model of objects, or a function when that can change. `createListboxCore` is the same without the DOM parts.
+
+`createListboxItem(options)` is one option: it registers the item, prunes the highlight when it
+goes away, and returns the ARIA attributes and handlers to spread. `createGroupPresence` with
+`announceGroupLabel` names a `role="group"` by its label only while a label is rendered.
+`syncPopover(getEl, isOpen)` keeps a `popover` element shown exactly while the state says so.

@@ -24,8 +24,8 @@ sigx zero:build    [entry] [--manifest <path>] [--extra-manifest <path|package>]
 
 - **`entry`** is a compiled ES module (default `./dist/design-system.js`) exporting the
   design system as `designSystem` or as its default export — so compile your TypeScript
-  first: a package's build script is `tsgo -p tsconfig.json && node build.mjs`, or
-  `tsgo … && sigx zero:build`.
+  first: a package's build script is `tsc -p tsconfig.json && node build.mjs`, or
+  `tsc … && sigx zero:build`.
 - **`--package <pkg>`** loads an installed design system's `./design-system` export instead
   of an `entry` path — see [Checking the design system an app consumes](#checking-the-design-system-an-app-consumes).
   Pass one or the other, not both.
@@ -82,7 +82,8 @@ behind the rules: **an explicit declaration closes its set.**
 - Token *values* are checked for `var()` references that resolve and do not cycle; `custom`
   and `extra` token names follow the `--kebab-case` grammar; theme names are safe to
   interpolate into `[data-theme="…"]`.
-- `sizes: []` is legal; `variants: []` at the design-system level is an error.
+- `sizes: []` and `variants: []` are legal, and mean the axis does not exist. A recipe that wires
+  one of them, or a `scopes` entry that lists values for it, is then an error.
 
 **Recipes — structure**
 - `component` must be a manifest scope; every `parts` key a declared part; every `states`
@@ -133,12 +134,24 @@ names it in `sameAs` (its styling is its partner's).
 
 ```
 basic — coverage report
-  components styled: 52/52 (100%)
-  color wired: 44/52 (85%)
-  size wired: 44/52 (85%)
-  variant wired: 3/52 (6%)
-  states+flags covered: …
-  theme basic: min contrast 8.73:1 (…)
+  score 92.9 (A): components 100 · vocabulary 100 · states 80.3 · contrast 100 · issues 100 · audit 72
+  components styled: 67/67 (100%)
+  color wired: 61/67 (91%)
+  size wired: 60/67 (90%)
+  variant wired: 3/67 (4%)
+  mods diverges across components:
+    countdown: 1/3 — missing hover, zebra (declared)
+    table: 2/3 — missing inline (declared)
+  variant diverges across components:
+    badge: 3/4 — missing ghost (declared)
+    select: 3/4 — missing solid (declared)
+  states+flags covered: 502/636 (79%) (0 conditionally, 17 skipped deliberately)
+  theme basic: min contrast 4.71:1 (warning-soft vs warning-soft-content)
+  theme basic-dark: min contrast 4.51:1 (neutral-soft vs neutral-soft-content)
+  audit: 0 errors, 14 warnings, 9 info
+  theme basic: state matrix 1352 cells, 1333 measured, 0 below floor, 89 below 4.5:1
+  theme basic-dark: state matrix 1352 cells, 1333 measured, 0 below floor, 2 below 4.5:1
+  validation: 0 errors, 0 warnings
 ```
 
 The report is emitted whether or not validation passes — a design system that fails is
@@ -166,7 +179,7 @@ It carries, per design system:
 - `lynx` — the translated and dropped declarations, when the lynx target is built.
 
 The JSON declares `$schema: https://signalxjs.github.io/zero/schemas/report.schema.json`
-(`reportVersion: 1`). See [Manifests and schemas](/zero/docs/manifests/).
+(`reportVersion: 2`). See [Manifests and schemas](/zero/docs/manifests/).
 
 ## Programmatic use
 

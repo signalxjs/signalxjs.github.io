@@ -60,14 +60,20 @@ the state inside the component; `valueChange` fires either way. See
 ```
 
 Inside a [`Field.Root`](/zero/docs/components/field/) the `<textarea>` adopts the field's
-control id, its `disabled` / `invalid` / `required` flags and its `aria-describedby`, so
-`Textarea.Label` becomes optional — the `Field.Label` names it. Standalone, the component
+control id, its `disabled` / `invalid` / `required` / `readonly` flags and its
+`aria-describedby`, so `Textarea.Label` becomes optional — the `Field.Label` names it. Standalone, the component
 mints its own ids and `Textarea.Label` is the label.
+
+### Modifiers and the empty flag
+
+`modelModifiers` works on the root exactly as on a bare `<textarea>` — see
+[Input](/zero/docs/components/input/#modifiers). The root carries `data-placeholder` while the
+field is empty, for a floating label to read; the `<textarea>` itself does not.
 
 ### Rows and sizing
 
 ```tsx
-<Textarea.Root model={() => state.notes} rows={10}>
+<Textarea.Root model={() => state.notes} rows={10} />
 ```
 
 `rows` passes straight through to the element, and whether a fixed-size box is
@@ -141,7 +147,7 @@ composer?.element?.setSelectionRange(caret, caret);
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly` | Carries the variant axes. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly`, `placeholder` | Carries the variant axes. |
 | `label` | `label` | — | `disabled`, `invalid`, `required` | `for` the textarea's id. Offers `visuallyHidden`. Inside `root`. |
 | `textarea` | `textarea` | — | `disabled`, `invalid`, `required`, `readonly`, `focus-visible` | The native element; carries `name`, `rows`, `aria-invalid` and `aria-describedby`, and `data-autosize` with `--textarea-min-rows` / `--textarea-max-rows` while autosizing. The chrome draws here. Inside `root`. |
 
@@ -162,9 +168,11 @@ There is no `hidden-input` part either: a `<textarea>` is a form control and car
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | — | Two-way binding of the text. |
-| `defaultValue` | `string` | `''` | Initial value when uncontrolled. |
+| `defaultValue` | `string` | `''` | Initial value when uncontrolled, and what a form reset restores. |
 | `valueChange` | event `(value: string)` | — | Fires on every change of the value. |
 | `name` | `string` | — | Form field name, rendered on the `<textarea>`. |
+| `form` | `string` | — | Associates the `<textarea>` with a `<form>` by id. |
+| `modelModifiers` | `ModelModifiers` | — | `trim`, `lazy`, `debounce` or your own, as on a bare `<textarea>`. |
 | `autocomplete` | `string` | — | Native autofill hint — `street-address`, `off`, … |
 | `maxlength` | `number` | — | Native `maxlength`. |
 | `rows` | `number` | — | Native `rows`; the element's default applies when unset. Ignored while autosizing. |
@@ -172,7 +180,7 @@ There is no `hidden-input` part either: a `<textarea>` is a form control and car
 | `maxRows` | `number` | — | Autosize ceiling in lines, then the box scrolls; setting it turns autosizing on. |
 | `required` | `boolean` | `false` | Renders `required` and `data-required`; a wrapping Field's `required` also applies. |
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid`; a wrapping Field's `invalid` also applies. |
-| `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`. |
+| `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`; a wrapping Field's `readonly` also applies. |
 | `disabled` | `boolean` | `false` | Renders `disabled` and `data-disabled`; a wrapping Field's `disabled` also applies. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |

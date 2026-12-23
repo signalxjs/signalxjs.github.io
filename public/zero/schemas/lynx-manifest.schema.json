@@ -51,12 +51,13 @@
             "required": [
                 "roles",
                 "sizes",
-                "variants",
+                "variants", "variantsDeclared",
                 "axes",
                 "modifiers",
                 "scopes",
                 "custom",
                 "breakpoints",
+                "typeRoles",
                 "system",
                 "systemDark",
                 "properties"
@@ -76,15 +77,19 @@
                     "description": "The `size` axis ramp, resolved (declared, else the recommended ramp); [] when declared out of existence.",
                     "type": "array",
                     "items": {
-                        "$ref": "#/$defs/kebabToken"
+                        "$ref": "#/$defs/axisValue"
                     }
                 },
                 "variants": {
-                    "description": "The `variant` axis vocabulary \u2014 the UNION of every scope's vocabulary once tokens.scopes restricts any ([] when undeclared).",
+                    "description": "The `variant` axis vocabulary \u2014 the UNION of every scope's vocabulary once tokens.scopes restricts any ([] when undeclared or declared out of existence \u2014 `variantsDeclared` tells the two apart).",
                     "type": "array",
                     "items": {
-                        "$ref": "#/$defs/kebabToken"
+                        "$ref": "#/$defs/axisValue"
                     }
+                },
+                "variantsDeclared": {
+                    "description": "Whether `tokens.variants` was stated at all. `variants: []` is the claim \"this design system has no variant axis\" (the grammar `sizes: []` uses); an omitted key is only silence, and both resolve to an empty `variants` list.",
+                    "type": "boolean"
                 },
                 "axes": {
                     "description": "Declared custom variant axes: axis name \u2192 values.",
@@ -95,7 +100,7 @@
                     "additionalProperties": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/$defs/kebabToken"
+                            "$ref": "#/$defs/axisValue"
                         }
                     }
                 },
@@ -127,6 +132,25 @@
                         "type": "string"
                     }
                 },
+                "typeRoles": {
+                    "description": "Composite type roles (#423): role name \u2192 the custom property each field binds. The values live in system.typography.roles; a role is a unit \u2014 tooling styling one role sets all of its properties. {} when none are declared.",
+                    "type": "object",
+                    "propertyNames": {
+                        "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                    },
+                    "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["size", "leading", "weight", "tracking"],
+                        "properties": {
+                            "size": { "type": "string", "pattern": "^--text-" },
+                            "leading": { "type": "string", "pattern": "^--leading-" },
+                            "weight": { "type": "string", "pattern": "^--weight-" },
+                            "tracking": { "type": "string", "pattern": "^--tracking-" },
+                            "font": { "type": "string", "pattern": "^--font-" }
+                        }
+                    }
+                },
                 "system": {
                     "description": "DS-level values per token category id (radius, size, typography, \u2026), as authored.",
                     "type": "object"
@@ -134,6 +158,11 @@
                 "systemDark": {
                     "description": "Overrides applied to dark-scheme themes.",
                     "type": "object"
+                },
+                "structural": {
+                    "description": "Every structural token by its recommended name → the token that plays it in this design system, resolved through system.structural (#422): { \"radius-box\": \"radius-medium\" }. The anatomy manifest's radius-* token hints are recommended names; this is where a reader resolves one. Identity entries are included, so no default needs to be known.",
+                    "type": "object",
+                    "additionalProperties": { "type": "string", "pattern": "^[a-z]+-[a-z0-9]+(-[a-z0-9]+)*$" }
                 },
                 "properties": {
                     "description": "Every custom property the compiled tokens.css emits, flat and sorted.",
@@ -165,13 +194,25 @@
                 "type": "object"
             }
         },
+        "externalScopes": {
+            "description": "Scope \u2192 the ecosystem package that ships it, for every component adopted from outside @sigx/zero. Absent when the design system adopted none. A top-level key rather than a field on componentAxes, which holds what a recipe WIRES \u2014 an owning package is not an axis fact.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+            }
+        },
         "target": {
             "description": "The emit target this copy was compiled for.",
             "const": "lynx"
         },
         "classGrammarVersion": {
             "description": "The class grammar version the emitted selectors speak (zx-<scope>__<part> et al). A runtime checks it before trusting the stylesheet.",
-            "const": 1
+            "const": 2
         },
         "capabilities": {
             "description": "Counts of capability findings \u2014 what the lynx emitters translated or dropped. The findings themselves live in report.json under 'lynx'.",
@@ -194,8 +235,13 @@
         }
     },
     "$defs": {
+        "axisValue": {
+            "description": "An axis VALUE: lowercase letters, digits and hyphens, repeated hyphens included (Carbon's danger--tertiary) \u2014 what a quoted [data-\u2026=\"\u2026\"] attribute selector, a single-quoted literal union in register.d.ts and an unescaped lynx class name (zx-a-<axis>-<value>) all carry verbatim. Wider than the kebab-case grammar names take; still no %, ., quotes, backslashes, whitespace or uppercase.",
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-+[a-z0-9]+)*$"
+        },
         "kebabToken": {
-            "description": "A kebab-case identifier that may start with a digit \u2014 the grammar for axis values and token keys.",
+            "description": "A kebab-case identifier that may start with a digit \u2014 the grammar for token keys and axis/modifier names.",
             "type": "string",
             "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
         },
@@ -207,6 +253,9 @@
                     "type": "boolean"
                 },
                 "soft": {
+                    "type": "boolean"
+                },
+                "axis": {
                     "type": "boolean"
                 },
                 "description": {
@@ -246,9 +295,10 @@
             }
         },
         "axisValues": {
+            "description": "A wired value set. Modifier names ride the same list shape; their kebab grammar is a subset of the axis-value one.",
             "type": "array",
             "items": {
-                "$ref": "#/$defs/kebabToken"
+                "$ref": "#/$defs/axisValue"
             }
         },
         "componentAxes": {
@@ -288,7 +338,7 @@
                     "description": "The recipe's defaultVariants \u2014 manifest/docs only, never widens a union.",
                     "type": "object",
                     "additionalProperties": {
-                        "$ref": "#/$defs/kebabToken"
+                        "$ref": "#/$defs/axisValue"
                     }
                 },
                 "offered": {
@@ -313,6 +363,55 @@
                         },
                         "mods": {
                             "$ref": "#/$defs/axisValues"
+                        }
+                    }
+                },
+                "hooks": {
+                    "description": "The recipe's declared public hooks (#73): the names a design system derived from this one (extendDesignSystem) may rely on. Absent when the recipe declares none \u2014 every name it sets, draws or animates is then private.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "properties": {
+                        "properties": {
+                            "description": "Component-level custom properties a derived system may read or set: name \u2192 what it means.",
+                            "type": "object",
+                            "minProperties": 1,
+                            "propertyNames": {
+                                "pattern": "^--[A-Za-z0-9_-]+$"
+                            },
+                            "additionalProperties": {
+                                "type": "string",
+                                "minLength": 1
+                            }
+                        },
+                        "keyframes": {
+                            "description": "Keyframe names a derived system may reference in `animation`.",
+                            "type": "array",
+                            "minItems": 1,
+                            "uniqueItems": true,
+                            "items": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                            }
+                        },
+                        "pseudo": {
+                            "description": "Part \u2192 the generated-content pseudo-elements the recipe draws on it that a derived system may restyle.",
+                            "type": "object",
+                            "minProperties": 1,
+                            "propertyNames": {
+                                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                            },
+                            "additionalProperties": {
+                                "type": "array",
+                                "minItems": 1,
+                                "uniqueItems": true,
+                                "items": {
+                                    "enum": [
+                                        "::before",
+                                        "::after"
+                                    ]
+                                }
+                            }
                         }
                     }
                 }

@@ -10,8 +10,9 @@ order: 305
 
 <p class="lede">A checkbox over a visually hidden native `<input type="checkbox">`. The native
 input gives form participation, labelling and the platform's keyboard behavior; the visible
-`control` and `indicator` are pure styling surfaces the design system paints. The boolean
-model carries checked; `indeterminate` is a separate visual state on top of it.</p>
+`control` and `indicator` are pure styling surfaces the design system paints. The model
+is a boolean, or an array several checkboxes share; `indeterminate` is a separate visual state on
+top of it.</p>
 
 ## Import
 
@@ -45,6 +46,28 @@ const Terms = component(({ signal }) => {
 [Models](/zero/docs/models/). The default slot is the label text; with no children the
 `label` part is not rendered.
 
+### Several checkboxes, one array
+
+```tsx
+import { component } from 'sigx';
+import { Checkbox } from '@sigx/zero/checkbox';
+
+const Channels = component(({ signal }) => {
+    const state = signal({ channels: ['email'] as string[] });
+
+    return () => (
+        <>
+            <Checkbox.Root model={() => state.channels} value="email" name="channel">Email</Checkbox.Root>
+            <Checkbox.Root model={() => state.channels} value="sms" name="channel">SMS</Checkbox.Root>
+        </>
+    );
+});
+```
+
+Bind the same `string[]` to several checkboxes and give each a `value`: a box is checked while
+its value is in the array, and toggling it adds or removes the value. This is sigx's array mode
+of a native checkbox. `checkedChange` still reports this box's own state as a boolean.
+
 ### Indeterminate
 
 ```tsx
@@ -57,9 +80,8 @@ const Terms = component(({ signal }) => {
 ```
 
 `indeterminate` sets the native input's `indeterminate` property and puts every part in
-`data-state="indeterminate"`, regardless of the model. The model stays a boolean: a click
-on an indeterminate box writes the native toggle into the model, and the app decides when
-`indeterminate` turns off.
+`data-state="indeterminate"`, regardless of the model. A click on an indeterminate box writes
+the native toggle into the model, and the app decides when `indeterminate` turns off.
 
 ### Inside a Field
 
@@ -73,8 +95,8 @@ on an indeterminate box writes the native toggle into the model, and the app dec
 ```
 
 Inside a [`Field.Root`](/zero/docs/components/field/) the hidden input adopts the field's
-control id, its `disabled` / `invalid` / `required` flags and its `aria-describedby`. A
-prop set on the checkbox wins; the field supplies the rest. The checkbox's own `<label>` and
+control id, its `disabled` / `invalid` / `required` / `readonly` flags and its
+`aria-describedby`. Each flag is the checkbox's own prop or the field's. The checkbox's own `<label>` and
 `Field.Label` both name the same input and the accessible name concatenates them, so name it
 in one place — here the `Field.Label`, with no children on the checkbox.
 
@@ -93,9 +115,9 @@ refused — the input is the `checkbox`.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `label` | `checked` \| `unchecked` \| `indeterminate` | `disabled`, `focus-visible`, `invalid`, `required` | The label row; the pointer target. Carries the variant axes. |
+| `root` | `label` | `checked` \| `unchecked` \| `indeterminate` | `disabled`, `focus-visible`, `invalid`, `required`, `readonly` | The label row; the pointer target. Carries the variant axes. |
 | `hidden-input` | `input` | — | — | The native checkbox, visually hidden and focusable; carries `name`, `value`, `required`, `aria-invalid` and `aria-describedby`. Inside `root`. |
-| `control` | `span` | `checked` \| `unchecked` \| `indeterminate` | `disabled`, `focus-visible`, `invalid`, `pressed`, `press-animating` | The box a design system paints. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `root`. |
+| `control` | `span` | `checked` \| `unchecked` \| `indeterminate` | `disabled`, `focus-visible`, `invalid`, `readonly`, `pressed`, `press-animating` | The box a design system paints. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `root`. |
 | `indicator` | `span` | `checked` \| `unchecked` \| `indeterminate` | — | Empty; the design system draws the mark. Inside `control`. |
 | `label` | `span` | `checked` \| `unchecked` \| `indeterminate` | `disabled` | The label text; rendered only when the default slot is given. `data-visually-hidden` under `hideLabel`. Inside `root`. |
 
@@ -117,15 +139,17 @@ computed against the control's rect. The `indicator` renders empty, so recipes k
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `model` | `boolean` | — | Two-way binding of the checked state. |
-| `defaultChecked` | `boolean` | `false` | Initial state when uncontrolled. |
+| `model` | `boolean \| string[]` | — | Two-way binding of the checked state, or of the array of checked `value`s. |
+| `defaultChecked` | `boolean` | `false` | Initial state when uncontrolled, and what a form reset restores. |
 | `checkedChange` | event `(checked: boolean)` | — | Fires whenever the checked state changes. |
 | `indeterminate` | `boolean` | `false` | Sets the native `indeterminate` property and renders `data-state="indeterminate"`. |
 | `name` | `string` | — | Form field name on the hidden input. |
-| `value` | `string` | `'on'` | The value the hidden input posts while checked. |
+| `value` | `string` | `'on'` | The value the hidden input posts while checked, and what an array model holds. |
+| `form` | `string` | — | Associates the hidden input with a `<form>` by id. |
 | `required` | `boolean` | `false` | Renders `required` and `data-required`; a wrapping Field's `required` also applies. |
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid` on root and control; a wrapping Field's `invalid` also applies. |
 | `disabled` | `boolean` | `false` | Renders `disabled` and `data-disabled`; a wrapping Field's `disabled` also applies. |
+| `readonly` | `boolean` | `false` | Focusable, but no click and no key changes it; renders `data-readonly`. A wrapping Field's `readonly` also applies. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `hideLabel` | `boolean` | `false` | Keep the `label` part as the accessible name, off screen. |
 | `class` | `string` | — | Extra classes on the root element. |

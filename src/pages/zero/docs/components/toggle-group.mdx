@@ -1,6 +1,6 @@
 ---
 title: "Toggle Group"
-description: "The @sigx/zero ToggleGroup component — a role=group of aria-pressed buttons under one string[] model, rendering the root / item anatomy with single or multiple selection and orientation-aware roving focus."
+description: "The @sigx/zero ToggleGroup component — a role=group of aria-pressed buttons under one value model: a string for a single selection, a string[] under multiple, with orientation-aware roving focus and form participation."
 layout: docs
 category: ["Components", "Actions & disclosure"]
 order: 103
@@ -10,9 +10,8 @@ order: 103
 
 <p class="lede">A set of two-state buttons under one value model — text alignment, a view
 switcher, a filter chip row. The root is a `role="group"` and every item a native `<button>`
-with `aria-pressed`. The model is always `string[]`: `multiple` changes how a click writes it,
-never its shape, so switching a group from single to multiple selection is not a type
-migration.</p>
+with `aria-pressed`. A group with one selection holds a `string`; under `multiple` it holds a
+`string[]`.</p>
 
 ## Import
 
@@ -20,8 +19,9 @@ migration.</p>
 import { ToggleGroup } from '@sigx/zero/toggle-group';
 ```
 
-`ToggleGroup` is a compound: `ToggleGroup.Root`, `ToggleGroup.Item`. It is also re-exported
-from the `@sigx/zero` root, together with `toggleGroupAnatomy` and `useToggleGroupContext`.
+`ToggleGroup` is a compound: `ToggleGroup.Root`, `ToggleGroup.Item`,
+`ToggleGroup.ItemIndicator`. It is also re-exported from the `@sigx/zero` root, together with
+`toggleGroupAnatomy` and `useToggleGroupContext`.
 
 ## Usage
 
@@ -30,7 +30,7 @@ import { component } from 'sigx';
 import { ToggleGroup } from '@sigx/zero/toggle-group';
 
 const Alignment = component(({ signal }) => {
-    const state = signal({ align: ['left'] });
+    const state = signal({ align: 'left' });
 
     return () => (
         <ToggleGroup.Root model={() => state.align} label="Text alignment">
@@ -43,19 +43,20 @@ const Alignment = component(({ signal }) => {
 });
 ```
 
-`model={() => state.align}` binds the array of pressed values both ways. Leave the model off
-and pass `defaultValue` to keep the state inside the component; `valueChange` fires either way.
+`model={() => state.align}` binds the pressed value both ways; `''` means nothing is pressed.
+Leave the model off and pass `defaultValue` to keep the state inside the component; `valueChange` fires either way.
 See [Models](/zero/docs/models/). `label` names the group (`aria-label`) — a row of
 "Left / Center / Right" buttons means nothing to a screen reader without it.
 
 ### Single selection
 
-Without `multiple` at most one value is in the array: pressing an item replaces the array with
-`[value]`, and pressing the item that is already on empties it. Pass `deselectable={false}` to
-keep one item always on, the way a radio row behaves.
+Without `multiple` one item is on at a time: pressing an item writes its `value`, and pressing
+the item that is already on writes `''`. Pass `deselectable={false}` to keep one item always on,
+the way a radio row behaves. An item valued `''` throws, because the empty string stands for
+"nothing pressed".
 
 ```tsx
-<ToggleGroup.Root defaultValue={['grid']} deselectable={false} label="View">
+<ToggleGroup.Root defaultValue="grid" deselectable={false} label="View">
     <ToggleGroup.Item value="grid">Grid</ToggleGroup.Item>
     <ToggleGroup.Item value="list">List</ToggleGroup.Item>
 </ToggleGroup.Root>
@@ -71,12 +72,13 @@ keep one item always on, the way a radio row behaves.
 </ToggleGroup.Root>
 ```
 
-Under `multiple` a press appends the value or filters it out; every item is independent.
+Under `multiple` the model is a `string[]` (`state.styles` above). A press appends the value or
+filters it out; every item is independent.
 
 ### Vertical groups
 
 ```tsx
-<ToggleGroup.Root defaultValue={[]} orientation="vertical" label="Sidebar">
+<ToggleGroup.Root orientation="vertical" label="Sidebar">…</ToggleGroup.Root>
 ```
 
 `orientation` renders as `data-orientation` on the root **and** on every item — the divider
@@ -127,6 +129,7 @@ Space activation where the platform does not synthesise a click.
 |---|---|---|---|---|
 | `root` | `div` | — | `disabled`, `invalid`, `required` | `role="group"`, `aria-label` from `label` (else `aria-labelledby` to a Field's label), `data-orientation`. Carries the variant axes. |
 | `item` | `button` | `on` \| `off` | `disabled`, `selected`, `focus-visible`, `pressed`, `press-animating` | `type="button"`, `aria-pressed`, `data-orientation`, roving `tabIndex`. Inside `root`. `asChild`. |
+| `item-indicator` | `span` | `on` \| `off` | — | A decorative mark you place in an item, `aria-hidden`; the item's `aria-pressed` carries the state. Inside `item`. |
 | `hidden-input` | `select` | — | — | The posted value: a real, visually-hidden `<select>`, `multiple` under `multiple`. Rendered only while `name` is set. Inside `root`. |
 
 Every part carries `data-scope="toggle-group"`. An item mirrors the standalone
@@ -143,10 +146,10 @@ Items publish [press feedback](/zero/docs/behaviors/#press-feedback). See
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `model` | `string[]` | — | Two-way binding of the pressed values, in both selection modes. |
-| `defaultValue` | `string[]` | `[]` | Initial value when uncontrolled. |
-| `valueChange` | event `(value: string[])` | — | Fires whenever the selection changes. |
-| `multiple` | `boolean` | `false` | Allow more than one item on at a time; a press appends or removes instead of replacing. |
+| `model` | `string`; `string[]` under `multiple` | — | Two-way binding of the pressed value or values. |
+| `defaultValue` | the model's type | `''`; `[]` under `multiple` | Initial value when uncontrolled, and what a form reset restores. |
+| `valueChange` | event, the model's type | — | Fires whenever the selection changes. |
+| `multiple` | `boolean` | `false` | Allow more than one item on at a time. The model becomes a `string[]`; a press appends or removes instead of replacing. |
 | `deselectable` | `boolean` | `true` | In single mode, pressing the on item turns it off. |
 | `loop` | `boolean` | `true` | Arrow keys wrap from the last item to the first. |
 | `label` | `string` | — | Accessible name of the `role="group"` container, rendered as `aria-label`. |
@@ -168,6 +171,12 @@ Items publish [press feedback](/zero/docs/behaviors/#press-feedback). See
 | `disabled` | `boolean` | `false` | Skipped by roving focus; renders `data-disabled` (and `aria-disabled` under `asChild`). |
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
+
+### `ToggleGroup.ItemIndicator`
+
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through),
+except `aria-hidden`: it is always hidden from assistive technology. Its default slot is the
+mark.
 
 ## Keyboard
 

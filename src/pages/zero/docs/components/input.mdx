@@ -64,7 +64,7 @@ is no draft to commit and the model never lags the field. Leave the model off an
 ```
 
 Inside a [`Field.Root`](/zero/docs/components/field/) the `<input>` adopts the field's control
-id, its `disabled` / `invalid` / `required` flags and its `aria-describedby`, so
+id, its `disabled` / `invalid` / `required` / `readonly` flags and its `aria-describedby`, so
 `Input.Label` becomes optional — the `Field.Label` names it. Standalone, the component mints
 its own ids and `Input.Label` is the label.
 
@@ -102,10 +102,28 @@ search?.focus();
 `Input.Label visuallyHidden` keeps the label as the input's accessible name while it is off
 screen — see [Accessibility](/zero/docs/accessibility/#visually-hidden-still-named).
 
+### Modifiers
+
+`modelModifiers` works on the root exactly as on a bare `<input>`: `trim` and `number` transform
+the text on its way into the model, `lazy` and `debounce` say when it is written, and a modifier
+you registered yourself applies too.
+
+```tsx
+<Input.Root model={() => state.query} modelModifiers={{ trim: true, debounce: 300 }} type="search" />
+```
+
+### The empty flag
+
+`root` and `control` carry `data-placeholder` while the field is empty — what a floating label
+reads to rest inside its field. It follows the text in the element, so it clears on the first
+keystroke even while a `lazy` or `debounce` model has not been written yet. The `<input>` itself
+does not carry it. It is there with or without placeholder text, which is where
+`:placeholder-shown` differs.
+
 ### The text types
 
 ```tsx
-<Input.Root model={() => state.password} type="password" autocomplete="current-password">
+<Input.Root model={() => state.password} type="password" autocomplete="current-password" />
 ```
 
 `type` accepts the text-shaped types only: `text`, `email`, `password`, `search`, `tel` and
@@ -116,8 +134,8 @@ style, so a design system could not honour the anatomy for them.
 ### Read-only and disabled
 
 ```tsx
-<Input.Root model={() => state.id} readonly>
-<Input.Root model={() => state.id} disabled>
+<Input.Root model={() => state.id} readonly />
+<Input.Root model={() => state.id} disabled />
 ```
 
 `readonly` keeps the field focusable and selectable but rejects edits, rendering
@@ -128,9 +146,9 @@ renders `data-disabled` on every part.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly` | Carries the variant axes. |
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly`, `placeholder` | Carries the variant axes. |
 | `label` | `label` | — | `disabled`, `invalid`, `required` | `for` the input's id. Offers `visuallyHidden`. Inside `root`. |
-| `control` | `div` | — | `disabled`, `invalid`, `readonly`, `focus-visible` | The field chrome. Mirrors the input's focus-visible so the ring draws on the box. Inside `root`. |
+| `control` | `div` | — | `disabled`, `invalid`, `readonly`, `focus-visible`, `placeholder` | The field chrome. Mirrors the input's focus-visible so the ring draws on the box. Inside `root`. |
 | `input` | `input` | — | `disabled`, `invalid`, `required`, `readonly`, `focus-visible` | The native text input; carries `name`, `aria-invalid` and `aria-describedby`. Inside `control`. |
 
 Every part carries `data-scope="input"` and `data-part="<part>"`. There are no machine
@@ -150,15 +168,17 @@ because their visible control is not a form control or not the canonical value; 
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `model` | `string` | — | Two-way binding of the text. |
-| `defaultValue` | `string` | `''` | Initial value when uncontrolled. |
+| `defaultValue` | `string` | `''` | Initial value when uncontrolled, and what a form reset restores. |
 | `valueChange` | event `(value: string)` | — | Fires on every change of the value. |
 | `type` | `'text' \| 'email' \| 'password' \| 'search' \| 'tel' \| 'url'` | `'text'` | The native input type; text-shaped types only. |
 | `name` | `string` | — | Form field name, rendered on the visible `<input>`. |
+| `form` | `string` | — | Associates the `<input>` with a `<form>` by id. |
+| `modelModifiers` | `ModelModifiers` | — | `trim`, `number`, `lazy`, `debounce` or your own, as on a bare `<input>`. |
 | `autocomplete` | `string` | — | Native autofill hint — `email`, `current-password`, `off`, … |
 | `maxlength` | `number` | — | Native `maxlength`. |
 | `required` | `boolean` | `false` | Renders `required` and `data-required`; a wrapping Field's `required` also applies. |
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid`; a wrapping Field's `invalid` also applies. |
-| `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`. |
+| `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`; a wrapping Field's `readonly` also applies. |
 | `disabled` | `boolean` | `false` | Renders `disabled` and `data-disabled`; a wrapping Field's `disabled` also applies. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |

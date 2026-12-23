@@ -116,11 +116,15 @@ Absence means "I didn't say"; empty means "there isn't one".
 | `roles: {}` | no colour axis; `color` is `never` |
 | `sizes` omitted | the recommended `xs`–`xl` ramp |
 | `sizes: []` | no size axis; `size` is `never` |
-| `variants` omitted | undeclared — recipes are not checked against a list |
+| `variants` omitted | undeclared — recipes are not checked against a list, and any `variant` type-checks |
+| `variants: []` | no variant axis; `variant` is `never`, and a recipe that wires one is an error |
 | `scopes.x.variants: []` | scope `x` has no variant axis |
 
-`variants: []` at the design-system level is an error ("declared but empty — omit it to
-leave the vocabulary undeclared").
+The two are not the same for variants. Omitting the key says nothing, so the compiled manifest
+carries `variantsDeclared: false` and the `variant` prop stays open. The empty list is a
+statement, `variantsDeclared: true`: no component has a variant, and the coverage report lists
+`variant` under `declaredOut`. A `scopes` entry that then names variants of its own contradicts
+it and fails validation.
 
 ## Non-colour tokens: categories
 
