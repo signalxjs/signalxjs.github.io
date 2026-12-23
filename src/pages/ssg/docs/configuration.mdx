@@ -56,7 +56,7 @@ Other notable options:
 - `routes` — a function that returns programmatic routes merged with the filesystem scan. See [Programmatic routes](#programmatic-routes).
 - `data` — build-time data loaders exposed via `virtual:ssg-data`. See [Build-time data loaders](#build-time-data-loaders).
 - `hooks` — build pipeline hooks. See [Build hooks](#build-hooks).
-- `clientEntry` / `serverEntry` / `htmlTemplate` — explicit entry/template paths that win over convention detection (`htmlTemplate: false` forces the generated template). A configured path that doesn't exist fails the build.
+- `clientEntry` / `serverEntry` / `htmlTemplate` — explicit entry/template paths that win over convention detection (`htmlTemplate: false` forces the generated template). A configured path that doesn't exist fails the build. With a `clientEntry` of your own, all pages load together; see [How pages load](#how-pages-load).
 - `navigation.sectionOrder` — sidebar category order. See [Sidebar order](#sidebar-order).
 - `clientImports` — side-effect imports added to the generated client entry; the usual home for `'@sigx/ssg/styles.css'`, the base stylesheet for ssg-emitted markup (code windows, package-manager tabs, heading anchors, dual-theme Shiki). See [The base stylesheet](#the-base-stylesheet).
 
@@ -245,7 +245,7 @@ const sidebar = collection ? getSidebar(collection) : nav.navigation;
 
 ## Client and island hydration
 
-The auto-generated client entry imports `ssrClientPlugin` (re-exported from `@sigx/ssg/client`) and hydrates `#app`; the server entry uses the SignalX server renderer's `renderToString`. The wiring it generates looks like this:
+The auto-generated client entry imports `ssrClientPlugin` (re-exported from `@sigx/ssg/client`) and hydrates `#app`; the server entry uses the SignalX server renderer's `renderToString`. An entry of your own does the same wiring; the generated one also loads each page's chunk (see [How pages load](#how-pages-load)):
 
 ```tsx
 import { defineApp, component } from 'sigx';
@@ -271,9 +271,20 @@ defineApp(<App />).use(router).use(ssrClientPlugin).hydrate('#app');
 
 Selective hydration (islands) works with `@sigx/ssr-islands` via `client:*` directives, so you can ship static HTML and hydrate only the interactive parts.
 
+### How pages load
+
+A page of a built site downloads only itself: the shared code, its own chunk, and the styles only it imports. The other pages are fetched when a visitor goes to them. There is nothing to turn on.
+
+- **On a click** the old page stays until the new one is there. If a chunk can't be loaded, for example because a new deploy replaced it while the tab was open, the click becomes a normal page load.
+- **Styles** that only one page imports load with that page. Import what several pages need in the layout or the global stylesheet.
+- **`meta` in a `.tsx` page** should be plain data. A page whose `meta` holds something else, such as a `Date` or a function, still works, but it is loaded with every page.
+- **With a client entry of your own** (`src/main.tsx` or `clientEntry`) all pages are bundled and loaded together.
+
+Before 0.23, every page loaded all pages.
+
 ### Link prefetch
 
-Prefetch-on-hover is enabled by default (config `prefetch`, with a 100 ms delay). The generated client entry wires it automatically. From `@sigx/ssg/client` you can also call the helpers directly:
+Hovering a link loads the chunk of the page behind it, so the click has less to wait for. This is enabled by default (config `prefetch`, with a 100 ms delay), and the generated client entry wires it. In a client entry of your own, call the helpers directly. There they prefetch the page's HTML document:
 
 ```ts
 import { prefetch, setupPrefetch } from '@sigx/ssg/client';
