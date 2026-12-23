@@ -167,6 +167,11 @@ export default defineSSGConfig({
             showDrafts: 'dev',
             sectionOrder: ['Getting Started', 'Guides', 'Reference'],
         },
+        'ai-docs': {
+            path: '/ai/docs',
+            showDrafts: 'dev',
+            sectionOrder: ['Getting Started', 'Guides', 'Reference'],
+        },
         'richtext-docs': {
             path: '/richtext/docs',
             showDrafts: 'dev',
@@ -418,6 +423,7 @@ export default defineSSGConfig({
             { title: 'Internationalization', collections: ['i18n-docs'] },
             { title: 'Mermaid Diagrams', collections: ['mermaid-docs'] },
             { title: 'Rich Text (documents, markdown & HTML, streaming view, block editor)', collections: ['richtext-docs'] },
+            { title: 'AI (chat, tools, structured output, UI from JSON)', collections: ['ai-docs'] },
             { title: 'daisyUI Components', collections: ['daisyui-docs', 'daisyui-api'] },
             { title: 'Zero (unstyled components + design systems)', collections: ['zero-docs'] },
             { title: 'Zero Packages (authoring kit & design systems)', links: moduleLlmsLinks('zero') },

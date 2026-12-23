@@ -1,0 +1,72 @@
+---
+title: Testing
+description: "mockModel answers from a script, so tests for your chat, tools and components need no key and always give the same result"
+layout: docs
+category: Guides
+order: 90
+---
+
+# Testing
+
+<p class="lede">`mockModel` is a model that answers from a script. Tests need no key, cost nothing and always give the same result.</p>
+
+```ts
+import { expect, it } from 'vitest';
+import { generateText } from '@sigx/ai';
+import { mockModel } from '@sigx/ai/testing';
+import { getWeather } from '../src/ai/weather';
+
+it('answers with the weather', async () => {
+    const model = mockModel({
+        script: [
+            { toolCalls: [{ name: 'get_weather', input: { city: 'Oslo' } }] },
+            { text: 'It is 18 degrees in Oslo.' },
+        ],
+    });
+
+    const result = await generateText({
+        model,
+        tools: [getWeather],
+        messages: [{ role: 'user', content: 'How warm is it in Oslo?' }],
+    });
+
+    expect(result.toolCalls[0]?.output).toEqual({ city: 'Oslo', celsius: 18 });
+    expect(model.requests).toHaveLength(2);
+});
+```
+
+Each entry in `script` answers one question to the model. The first asks for the tool, and the second comes after the tool has run. The last entry repeats. `model.requests` has everything the model was asked.
+
+## What a reply can be
+
+| | |
+|---|---|
+| `text` | The answer, streamed word by word |
+| `toolCalls` | `{ name, input }`. With `inputDeltas`, the input arrives in those pieces. |
+| `reasoning` | Reasoning before the answer |
+| `error` | The model fails with this message |
+| `finishReason` | For example `'length'`, for an answer that was cut off |
+| `usage` | Token counts |
+| `delayMs`, `chunkSize` | Time between pieces, and their size in characters |
+
+To decide from the question, use `respond` instead of `script`:
+
+```ts
+const model = mockModel({
+    respond: (request) => request.messages.at(-1)?.role === 'tool'
+        ? { text: 'Done.' }
+        : { toolCalls: [{ name: 'get_weather', input: { city: 'Oslo' } }] },
+});
+```
+
+## In a component
+
+`useChat` takes any stream, so a component can be tested without a server:
+
+```ts
+const conversation = useChat({
+    stream: ({ messages }) => streamText({ model: mockModel(), messages }),
+});
+```
+
+The demo on the [overview](/ai/docs/overview/) works like this.

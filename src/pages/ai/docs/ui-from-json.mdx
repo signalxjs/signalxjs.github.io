@@ -1,0 +1,200 @@
+---
+title: UI from JSON
+description: "@sigx/json-ui turns a JSON description into a working interface, so a model, a server or a CMS can build forms and lists without running code"
+layout: docs
+category: Guides
+order: 70
+---
+
+import { AiChatDemo } from '@/components/AiChatDemo';
+
+# UI from JSON
+
+<p class="lede">`@sigx/json-ui` draws an interface from a JSON description: components, state and what buttons do. A model can write one, and so can your server or a CMS. No code from outside runs in the page.</p>
+
+> This package is a proof of concept. Expect changes.
+
+Click "Help me split a bill". The model writes the form, and it appears while the JSON arrives:
+
+<AiChatDemo />
+
+## Let a model build it
+
+```bash
+pnpm add @sigx/json-ui
+```
+
+On the server, give the model the tool. It describes all components to the model by itself:
+
+```ts
+import { uiTool } from '@sigx/ai/ui';
+
+yield* chatStream({ model, messages: input.messages, tools: [uiTool()], signal: rq.abortSignal });
+```
+
+In the chat, draw the tool's input:
+
+```tsx
+import { UIView, type UISpec } from '@sigx/json-ui/app';
+import { webRegistry, webStyles } from '@sigx/json-ui/web';
+
+const registry = webRegistry();
+
+// where you show a message's parts
+if (part.type === 'tool' && part.name === 'render_ui') {
+    return (
+        <UIView
+            spec={(part.input as { spec?: UISpec } | undefined)?.spec}
+            done={part.state !== 'streaming'}
+            registry={registry}
+            onEmit={(name, payload) => {
+                if (name === 'send') void conversation.send((payload as { text: string }).text);
+            }}
+        />
+    );
+}
+```
+
+`webStyles` is a small stylesheet as a string. Put it in a `<style>` once, or style the `json-ui-…` classes yourself. A button in the interface can write a message to the chat: that is what `onEmit` receives.
+
+## Without a model
+
+`UIView` takes any description, from a file or your own API:
+
+```tsx
+<UIView spec={spec} registry={registry} />
+```
+
+## The description
+
+A counter:
+
+```json
+{
+    "version": 1,
+    "state": { "count": 0 },
+    "root": {
+        "type": "card",
+        "props": { "title": "Counter" },
+        "children": [
+            { "type": "text", "props": { "text": "Pressed {{count}} times" } },
+            {
+                "type": "button",
+                "props": { "label": "Press" },
+                "on": { "press": [{ "do": "state.set", "path": "count", "value": { "$": "count + 1" } }] }
+            }
+        ]
+    }
+}
+```
+
+| Top level | |
+|---|---|
+| `state` | The values it starts with |
+| `computed` | Values worked out from the state |
+| `actions` | Lists of steps with a name, to use in several places |
+| `root` | The first component |
+
+| A component has | |
+|---|---|
+| `type` | Which one it is |
+| `props` | Its settings |
+| `children` | Components inside it |
+| `if` | Show it only when this is true |
+| `for` | Repeat its children for each item: `{ "items": { "$": "todos" }, "as": "todo", "key": { "$": "todo.id" } }` |
+| `bind` | Connect an input to a place in the state: `"draft"` or `"form.email"` |
+| `on` | What happens on an event: a list of steps |
+| `id` | A name, so that it can be changed later |
+
+### Components
+
+| | Props | Events |
+|---|---|---|
+| `stack` | `direction`, `gap`, `align`, `justify`, `wrap`, `padding` | |
+| `text` | `text`, `variant`, `color`, `align` | `press` |
+| `button` | `label`, `variant`, `size`, `disabled` | `press` |
+| `input` | `label`, `placeholder`, `kind`, `disabled` | `input`, `submit` |
+| `image` | `src`, `alt`, `width`, `height`, `fit` | |
+| `list` | `gap`, `direction`, with `for` | |
+| `card` | `title`, `padding` | |
+| `divider` | | |
+
+All of them also take `class` and `style`. `style` is an object, never a string.
+
+### Values that change
+
+Anywhere a value goes you can write `{ "$": "count + 1" }`, or `{{count}}` inside a text. It is a small part of JavaScript: names from the state, arithmetic, comparisons, `&&`, `||`, `??` and `a ? b : c`. There are no functions of your own. For lists there are helpers, where `it` is the item:
+
+```text
+where(todos, !it.done)      sum(cart, it.price * it.qty)      sortBy(items, it.name)
+```
+
+It is read by the package's own parser, never by `eval`.
+
+### Steps
+
+Steps run one after another, and each waits for the one before.
+
+| Step | Does |
+|---|---|
+| `state.set`, `state.patch`, `state.toggle` | Change a value |
+| `state.push`, `state.remove` | Add to a list or remove from it |
+| `http` | Make a request. The answer is in `$result`. |
+| `emit` | Tell your app something, through `onEmit` |
+| `call` | Run one of the named `actions` |
+| `ui.patch` | Change a component by its `id` |
+| `delay`, `seq`, `all`, `log` | Wait, group, run at the same time, write to the console |
+
+Any step can have `if`, `else`, `as` (a name for its result) and `catch`. While a button's steps run, pressing it again does nothing. Another `mode` changes that: `"on": { "press": { "mode": "queue", "steps": [ … ] } }`, with `queue`, `restart` or `parallel`.
+
+`http` reaches only your own site. Allow others by name: `<UIView http={{ allowHosts: ['api.example.com'] }} … />`.
+
+## Add your own
+
+Describe the component for the model, and say how to draw it:
+
+```tsx
+import { baseCatalog, defineCatalog } from '@sigx/json-ui';
+import { webRegistry } from '@sigx/json-ui/web';
+
+export const catalog = defineCatalog({
+    extends: baseCatalog,
+    components: {
+        chart: {
+            description: 'A line chart',
+            props: { series: { type: 'array', required: true } },
+        },
+    },
+});
+
+const registry = webRegistry({
+    chart: (props) => <LineChart series={props.series as number[]} />,
+});
+```
+
+Pass the catalog to both sides: `uiTool({ catalog })` and `<UIView catalog={catalog} registry={registry} … />`. Steps of your own go into `actions`, and helpers into `helpers`:
+
+```tsx
+<UIView
+    actions={{ 'cart.add': async (args) => addToCart(args.id as string) }}
+    …
+/>
+```
+
+> The steps come from the model, and a visitor can influence the model. Let an action do only what this visitor may do anyway, and check it on the server.
+
+## Check a description
+
+```ts
+import { validateSpec } from '@sigx/json-ui';
+
+validateSpec(spec, catalog);
+// [{ path: ['root', 'props', 'series'], message: 'required', severity: 'error' }]
+```
+
+`uiTool()` does this for you. When there is an error, the model is told and can try again.
+
+## Next steps
+
+- [Tools](/ai/docs/tools/)
+- [API reference](/ai/docs/api/#sigxjson-ui)
