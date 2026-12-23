@@ -170,7 +170,7 @@ pnpm build        # sigx build → static site in dist/ (run before any PR)
 pnpm preview      # serve the built dist/ locally
 pnpm test         # vitest run
 pnpm test:watch
-pnpm typecheck    # tsgo --noEmit
+pnpm typecheck    # tsc --noEmit
 pnpm gen:modules  # scaffold MDX stubs for every module in src/lib/modules.ts (idempotent)
 ```
 
