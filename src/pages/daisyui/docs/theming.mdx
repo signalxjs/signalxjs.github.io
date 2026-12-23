@@ -15,23 +15,12 @@ SignalX DaisyUI supports DaisyUI's powerful theming system with 30+ built-in the
 Set up the theme system when your app loads:
 
 ```tsx
-import { onMounted } from 'sigx';
 import { initializeTheme } from '@sigx/daisyui';
 
-onMounted(() => {
-    initializeTheme({
-        defaultTheme: 'dark',
-        storageKey: 'theme',
-    });
-});
+initializeTheme({ defaultTheme: 'light' });
 ```
 
-### Options
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `defaultTheme` | `string` | `'light'` | Default theme if none is stored |
-| `storageKey` | `string` | `'theme'` | localStorage key for persistence |
+It uses the theme the visitor chose last. Without one it uses `dark` when their system prefers dark, and `defaultTheme` otherwise. The choice is kept in `localStorage` under `daisy-theme`.
 
 ## Theme Toggle
 
@@ -43,8 +32,8 @@ import { ThemeToggle } from '@sigx/daisyui';
 // Toggle between light and dark
 <ThemeToggle />
 
-// Custom themes
-<ThemeToggle themes={['light', 'dark', 'cupcake', 'forest']} />
+// Two other themes
+<ThemeToggle lightTheme="cupcake" darkTheme="forest" />
 ```
 
 ## Programmatic Theme Switching
@@ -52,14 +41,19 @@ import { ThemeToggle } from '@sigx/daisyui';
 Switch themes in code:
 
 ```tsx
-import { setTheme, getTheme } from '@sigx/daisyui';
+import { setTheme, getCurrentTheme, toggleDarkMode } from '@sigx/daisyui';
 
 // Get current theme
-const current = getTheme();
+const current = getCurrentTheme(); // null before one is set
 
 // Set a specific theme
 setTheme('forest');
+
+// Switch between light and dark
+toggleDarkMode();
 ```
+
+A theme works only if your stylesheet includes it: see [Setup](/daisyui/docs/getting-started#setup).
 
 ## Available Themes
 
@@ -75,33 +69,20 @@ DaisyUI includes 30+ themes:
 
 You can create fully custom themes using the **[Theme Generator](/daisyui/docs/theme-generator)** — an interactive tool that lets you visually configure colors, radius, effects, sizes, and border width with live preview.
 
-Define custom themes in your Tailwind config:
+Define a custom theme in your stylesheet:
 
-```js
-// tailwind.config.js
-module.exports = {
-    plugins: [require('daisyui')],
-    daisyui: {
-        themes: [
-            'light',
-            'dark',
-            {
-                mytheme: {
-                    'primary': '#570df8',
-                    'secondary': '#f000b8',
-                    'accent': '#37cdbe',
-                    'neutral': '#3d4451',
-                    'base-100': '#ffffff',
-                    'info': '#3abff8',
-                    'success': '#36d399',
-                    'warning': '#fbbd23',
-                    'error': '#f87272',
-                },
-            },
-        ],
-    },
-};
+```css
+@plugin "daisyui/theme" {
+    name: "mytheme";
+    color-scheme: light;
+    --color-base-100: oklch(100% 0 0);
+    --color-base-content: oklch(21% 0.006 285.88);
+    --color-primary: oklch(55% 0.3 262);
+    --color-primary-content: oklch(97% 0.01 262);
+}
 ```
+
+Colors you leave out are missing in the theme, so set all that you use. The Theme Generator writes the complete block for you.
 
 Then use your custom theme:
 
@@ -115,9 +96,9 @@ Access theme colors via CSS variables:
 
 ```css
 .my-element {
-    background-color: hsl(var(--p)); /* primary */
-    color: hsl(var(--pc)); /* primary-content */
-    border-color: hsl(var(--b3)); /* base-300 */
+    background-color: var(--color-primary);
+    color: var(--color-primary-content);
+    border: 1px solid var(--color-base-300);
 }
 ```
 
@@ -125,29 +106,9 @@ Access theme colors via CSS variables:
 
 | Variable | Description |
 |----------|-------------|
-| `--p` | Primary color |
-| `--pc` | Primary content (text on primary) |
-| `--s` | Secondary color |
-| `--sc` | Secondary content |
-| `--a` | Accent color |
-| `--ac` | Accent content |
-| `--n` | Neutral color |
-| `--nc` | Neutral content |
-| `--b1` | Base 100 (background) |
-| `--b2` | Base 200 |
-| `--b3` | Base 300 |
-| `--bc` | Base content |
-
-## Responsive Theming
-
-Apply different themes based on system preference:
-
-```tsx
-import { initializeTheme } from '@sigx/daisyui';
-
-initializeTheme({
-    defaultTheme: window.matchMedia('(prefers-color-scheme: dark)').matches 
-        ? 'dark' 
-        : 'light',
-});
-```
+| `--color-base-100`, `-200`, `-300` | Background surfaces, from the page to deeper ones |
+| `--color-base-content` | Text on those surfaces |
+| `--color-primary`, `--color-secondary`, `--color-accent`, `--color-neutral` | Theme colors |
+| `--color-info`, `--color-success`, `--color-warning`, `--color-error` | State colors |
+| `--color-…-content` | Text on each of these colors, for example `--color-primary-content` |
+| `--radius-box`, `--radius-field`, `--radius-selector` | Corner rounding of cards, fields and small controls |

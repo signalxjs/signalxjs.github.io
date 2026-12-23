@@ -20,44 +20,61 @@ SignalX DaisyUI provides pre-built, accessible UI components powered by DaisyUI 
 ## Installation
 
 ```bash
-pnpm add @sigx/daisyui daisyui tailwindcss
+pnpm add @sigx/daisyui sigx daisyui tailwindcss @tailwindcss/vite
 ```
 
-The components run against your app's `sigx`, so there are no extra core packages to install — the only extra peers are the styling libraries `daisyui` (≥ 5) and `tailwindcss` (≥ 4), installed above. `@sigx/daisyui` does require your app to be on **SignalX core 0.14.x** (`sigx`, `@sigx/reactivity`, `@sigx/runtime-core`, `@sigx/runtime-dom`, all `^0.14.0`); an older core can't install it — pnpm's `strict-peer-dependencies` refuses outright and other package managers warn. The components' own API is unchanged across these core bumps, so they need no code changes — but upgrading a core from before 0.9.0 crosses core's async removals (`useAsync` / `<Suspense>` / `<ErrorBoundary>` → [`useData`](/core/docs/data-loading) / [`errorScope`](/core/docs/error-handling) / `<Defer>`), which an app using those must migrate even though daisyui itself is unaffected. Make sure Tailwind CSS and DaisyUI are also configured in your project (see below).
+`@sigx/daisyui` needs `sigx` 1.1 or later, `daisyui` 5 and `tailwindcss` 4. This guide assumes a Vite project that already runs SignalX; see [Getting started](/core/docs/getting-started) if yours doesn't yet.
 
 ## Setup
 
-### 1. Configure Tailwind
+### 1. Add the Tailwind plugin
 
-Add DaisyUI to your Tailwind config:
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import sigx from '@sigx/vite';
+import tailwindcss from '@tailwindcss/vite';
 
-```js
-// tailwind.config.js
-module.exports = {
-    content: ['./src/**/*.{tsx,ts,jsx,js}'],
-    plugins: [require('daisyui')],
-    daisyui: {
-        themes: ['light', 'dark', 'cupcake', 'forest'],
-    },
-};
-```
-
-### 2. Initialize Theme
-
-Initialize the theme system in your app:
-
-```tsx
-import { component, onMounted } from 'sigx';
-import { initializeTheme } from '@sigx/daisyui';
-
-const App = component(() => {
-    onMounted(() => {
-        initializeTheme({ defaultTheme: 'dark' });
-    });
-    
-    return () => <div>...</div>;
+export default defineConfig({
+    plugins: [sigx(), tailwindcss()],
 });
 ```
+
+### 2. Set up the stylesheet
+
+```css
+/* src/main.css, imported once from your entry file */
+@import "tailwindcss";
+@plugin "daisyui" {
+    themes: light --default, dark --prefersdark, cupcake, forest;
+}
+
+/* The path is relative to this file. */
+@source "../node_modules/@sigx/daisyui/dist";
+```
+
+The `@source` line matters: Tailwind doesn't look into `node_modules` by itself, and without it the components have no styling. List the themes you want to offer; daisyUI includes only `light` and `dark` by default.
+
+### 3. Initialize the theme
+
+```tsx
+import { component, defineApp } from 'sigx';
+import { initializeTheme } from '@sigx/daisyui';
+import './main.css';
+
+initializeTheme({ defaultTheme: 'light' });
+
+const App = component(() => () => <div>...</div>);
+
+defineApp(<App />).mount('#app');
+```
+
+## Upgrading to 0.15
+
+- **Look over your layouts.** Until 0.14, most values of `width`, `height`, `padding`, `margin` and `gap` had no CSS, so `width="80"` or `margin="4"` did nothing. They apply now, and that can move or resize things.
+- `gap` takes a value or `{ all, x, y }`. TypeScript complains about `top`, `right`, `bottom` and `left`; they never did anything.
+- `variant="bordered"` on `Input`, `Select` and `Textarea` changes nothing. A border is the default.
+- `Artboard` is deprecated, because daisyUI 5 removed it. Use [`Mockup.Phone`](/daisyui/docs/components/phone), or a box with a `width` and `height`.
 
 ## Using Components
 
@@ -108,8 +125,8 @@ import { ThemeToggle } from '@sigx/daisyui';
 // Simple toggle between light and dark
 <ThemeToggle />
 
-// Or with custom themes
-<ThemeToggle themes={['light', 'dark', 'cupcake']} />
+// Or between two others
+<ThemeToggle lightTheme="cupcake" darkTheme="forest" />
 ```
 
 ## Next Steps
