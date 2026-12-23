@@ -327,19 +327,23 @@ These are exported from `@sigx/ssg/client`.
 function prefetch(path: string): void
 ```
 
-Appends a `<link rel="prefetch">` for the given path to `<head>`.
+Appends a `<link rel="prefetch">` for the HTML document at the given path to `<head>`. The generated client entry doesn't use it: it loads the page's chunk instead. See [How pages load](/ssg/docs/configuration#how-pages-load).
 
 - **path** — the internal path to prefetch.
 
 ### setupPrefetch
 
 ```ts
-function setupPrefetch(options?: { delay?: number }): void
+function setupPrefetch(options?: {
+    delay?: number;
+    load?: (href: string) => void;
+}): void
 ```
 
 Prefetches internal links on hover (default delay 100 ms), skipping external and hash links and already-prefetched paths. Wired automatically in the generated client entry when `config.prefetch` is enabled.
 
 - **options.delay** — hover delay in milliseconds before prefetching.
+- **options.load** — what to do for a link, instead of prefetching its HTML document. The generated client entry passes a function that loads the page's chunk.
 
 ### installSpaNavigation
 
@@ -1002,8 +1006,9 @@ declare module 'virtual:ssg-routes' {
     interface SSGRouteRecord {
         path: string;
         name: string;
-        file: string;
+        file?: string;
         component: unknown;
+        split?: boolean;
         meta: Record<string, unknown> & { headings?: unknown };
         layout?: string;
     }
@@ -1013,6 +1018,8 @@ declare module 'virtual:ssg-routes' {
 ```
 
 The generated list of routes; default-exported as an array of `SSGRouteRecord`.
+
+In the client build of a site with the generated client entry, a page is its own chunk and its route has `split: true`. Then `component` is a function that imports the page, `file` is absent, and `meta.headings` is there once the page has loaded.
 
 ### virtual:ssg-navigation
 
