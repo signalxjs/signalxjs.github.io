@@ -1,0 +1,110 @@
+---
+title: Diff editor
+description: "Show two versions of a text side by side or unified, react to clicks on line numbers, and put your own component between two lines"
+layout: docs
+category: Guides
+order: 35
+---
+
+import { MonacoDiffDemo } from '@/components/MonacoDiffDemo';
+
+# Diff editor
+
+`<MonacoDiffEditor>` shows two versions of a text and marks what changed. Click a line number to add a comment:
+
+<MonacoDiffDemo />
+
+## Show a diff
+
+```tsx
+import { component } from 'sigx';
+import { MonacoDiffEditor, languageForPath } from '@sigx/monaco-editor';
+
+export const Review = component(({ signal }) => {
+    const state = signal({
+        path: 'src/total.ts',
+        before: 'export const total = (a) => a;\n',
+        after: 'export const total = (a: number) => a;\n',
+        split: true,
+    });
+
+    return () => (
+        <div style="height: 400px;">
+            <MonacoDiffEditor
+                original={state.before}
+                modified={state.after}
+                language={languageForPath(state.path)}
+                renderSideBySide={state.split}
+                hideUnchangedRegions
+            />
+        </div>
+    );
+});
+```
+
+The editor fills its parent, so give the parent a height. The setup is the same as for `<MonacoEditor>`: the [Vite plugin](/monaco/docs/installation#vite-wiring-required) and, for TypeScript and the others, their [language packs](/monaco/docs/language-packs).
+
+- **Side by side or unified:** `renderSideBySide`, `true` by default. An editor narrower than 900 pixels shows the unified view anyway. Change that width with `monacoOptions={{ renderSideBySideInlineBreakpoint: 600 }}`, as the demo does.
+- **Long files:** `hideUnchangedRegions` folds away what didn't change.
+- **Editing:** the new version can be edited with `readOnly={false}`. `onChange` receives its text. The old version is always read-only.
+
+All props are in the [API reference](/monaco/docs/api#monacodiffeditor).
+
+## React to a click on a line number
+
+`onLineNumberClick()` works with a diff editor and with a normal one. It tells you the line and which version it belongs to:
+
+```tsx
+import { MonacoDiffEditor, onLineNumberClick } from '@sigx/monaco-editor';
+
+<MonacoDiffEditor
+    original={before}
+    modified={after}
+    onReady={(diff) => {
+        onLineNumberClick(diff, ({ line, side }) => {
+            console.log(side, line);   // 'modified' 3, or 'original' 2 for a deleted line
+        });
+    }}
+/>
+```
+
+## Put a component between two lines
+
+`mountViewZone()` opens a space below a line and renders your component in it. It takes clicks and typing of its own, and the space grows with it. This is the comment box from the demo:
+
+```tsx
+import { mountViewZone, onLineNumberClick, type Disposer } from '@sigx/monaco-editor';
+
+let note: Disposer | null = null;
+
+onLineNumberClick(diff, ({ line, side }) => {
+    note?.dispose();   // one at a time
+    note = mountViewZone(diff, { afterLineNumber: line, side }, () => (
+        <CommentBox line={line} onClose={() => note?.dispose()} />
+    ));
+});
+```
+
+Both functions return an object with `dispose()`. Call it when the component that opened the space unmounts. The place is worked out once: after a switch between side by side and unified, remove the space and open it again.
+
+## Without a component
+
+`createDiffEditor()` makes the same editor in an element of your own:
+
+```ts
+import { createDiffEditor } from '@sigx/monaco-editor';
+
+const diff = await createDiffEditor({
+    container: document.getElementById('diff')!,
+    original: 'const a = 1;\n',
+    modified: 'const a = 2;\n',
+    language: 'typescript',
+});
+
+diff.dispose();   // also removes both texts
+```
+
+## Next steps
+
+- [Language packs and IntelliSense](/monaco/docs/language-packs)
+- [API Reference](/monaco/docs/api)

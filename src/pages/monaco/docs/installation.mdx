@@ -19,13 +19,13 @@ pnpm add @sigx/monaco-editor monaco-editor
 | Package | Version | Required |
 | --- | --- | --- |
 | `monaco-editor` | `>=0.50.0` | Optional in the package metadata, but install it — the loader fetches Monaco at runtime |
-| `sigx` | `>=0.4.0` | Required |
+| `sigx` | `^1.0.0` | Required |
 | `vite` | `>=5.0.0` | Optional (needed to use the Vite plugin) |
 
 If you use the Shiki subpath (`@sigx/monaco-editor/shiki`), also install its optional peers:
 
 ```bash
-pnpm add @shikijs/monaco shiki
+pnpm add @shikijs/monaco@4 shiki@4
 ```
 
 ## Vite wiring (required)
@@ -63,17 +63,23 @@ Monaco's runtime, CSS, and workers are committed to the package under `public/mo
 monacoPrebundledPlugin({ strategy: 'prebundled', publicPath: '/monaco-bundle' });
 ```
 
-The bundle is committed for Monaco `v0.55.1` and ships: `monaco.min.js`, `monaco.min.css`, `editor.worker.min.js`, `ts.worker.min.js`, `css.worker.min.js`, `html.worker.min.js`, `json.worker.min.js`, plus `codicon.ttf` and source maps.
+The bundle is committed for Monaco `v0.58.0` and ships: `monaco.min.js`, `monaco.min.css`, `editor.worker.min.js`, `ts.worker.min.js`, `css.worker.min.js`, `html.worker.min.js`, `json.worker.min.js`, plus `codicon.ttf` and source maps.
+
+The files may also come from another origin than the page, such as an asset CDN of your own. That origin has to send CORS headers.
 
 ### `cdn`
 
 Monaco is loaded from a CDN (unpkg by default) at a pinned version using Monaco's AMD loader. Nothing Monaco-related ships in your build; the plugin marks `monaco-editor` as a Rollup external.
 
 ```tsx
-monacoPrebundledPlugin({ strategy: 'cdn', version: '0.55.1' });
+monacoPrebundledPlugin({ strategy: 'cdn' });
 ```
 
-You can override the CDN host with the `cdnUrl` option. The `version` option defaults to `'0.55.1'` and is only used in `cdn` mode.
+You can override the CDN host with the `cdnUrl` option. Set `version` to load another version than `'0.58.0'`, the default. It is only used in `cdn` mode.
+
+### With a Content Security Policy
+
+Monaco runs its language services in web workers. With the prebundled files on the page's own origin, `worker-src 'self'` is enough. With files from another origin, or the `cdn` strategy, allow `worker-src blob:`.
 
 ## Regenerating the prebundled assets
 
@@ -90,6 +96,16 @@ pnpm bundle:monaco --workers ts,json
 ```
 
 Configuration may also live in a `monaco.bundle.config.json` next to the package `package.json`.
+
+## Upgrading
+
+**To 0.11**
+- `tsx` and `jsx` editors show type errors now. If the editor doesn't know the types of your imports, see [Type errors in the editor](/monaco/docs/language-packs#type-errors-in-the-editor).
+
+**To 0.10**
+- Monaco 0.58 comes with the package. Hovers and suggestions no longer load remote images. Allow the sites you need: `monacoOptions={{ markdownImages: { allowedOrigins: ['https://example.com'] } }}`.
+- The Shiki integration needs Shiki 4. Update `shiki` and all `@shikijs/*` packages.
+- An editor disposes its text model with itself. A model from `editor.getModel()` can't be used after that, unless another editor shows it.
 
 ## Next steps
 
