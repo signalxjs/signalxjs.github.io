@@ -25,6 +25,8 @@ sigxActors({ app: '/src/actors/app.ts', serverApp: '/src/server-app.ts' })
 
 ```ts
 // src/server-app.ts
+import { createServerApp, requireAuthenticated } from '@sigx/server/server';
+
 createServerApp({
     authenticate: (rq) => sessionFrom(rq.request),
     authorize: requireAuthenticated,   // every actor inherits this
@@ -48,6 +50,10 @@ type ActorResource = {
     method: string;    // 'checkout'
 };
 ```
+
+For an actor call `op.input` is `undefined`: the policy decides on who is calling and which
+actor and method, not on the arguments. `op.fn.symbol` is `Cart#checkout`, the same on every
+transport.
 
 So the policy every real system wants is one line:
 

@@ -1,6 +1,6 @@
 ---
 title: Entry points
-description: "The twelve subpath exports of @sigx/actors, what each contains and which runtimes each is safe on"
+description: "The thirteen entries of @sigx/actors, what each contains and which runtimes each is safe on"
 layout: docs
 category: Reference
 order: 800
@@ -8,13 +8,13 @@ order: 800
 
 # Entry points
 
-<p class="lede">`@sigx/actors` is one package with twelve subpaths. The split is about what may
+<p class="lede">`@sigx/actors` is one package with thirteen entries. The split is about what may
 reach a browser and what may reach a Worker — not about tree-shaking.</p>
 
 | Entry | Contents |
 |---|---|
 | `@sigx/actors` | `defineActor`, `defineWorker`, `actor`, `useActor`, `actorKey`, `topic`, errors, types — isomorphic, light |
-| `@sigx/actors/host` | `defineActorApp`, `createHost`, `memoryStorage`, `metrics()`, `health()`, `ops()`, storage/placement/plugin seams — **server-only** |
+| `@sigx/actors/host` | `defineActorApp`, `createHost`, `runWithHost`, `memoryStorage`, `metrics()`, `health()`, `ops()`, storage/placement/plugin seams — **server-only** |
 | `@sigx/actors/server` | `handleActorRequest`, `matchesActorRequest`, `createActorResolver`, `createFetchHandler` — WinterCG-clean |
 | `@sigx/actors/node` | `createAppHandler` (all mounts), `createActorHandler`, `attachSignalHandlers`, `fileStorage`, `nodeHmac()` |
 | `@sigx/actors/client` | `__actorRef`, `configureActors`, `fetchTransport`, the `ActorTransport` and `ActorRouter` seams — the build-swap target |
@@ -23,12 +23,13 @@ reach a browser and what may reach a Worker — not about tree-shaking.</p>
 | `@sigx/actors/cluster` | `cluster()`, `clusterPlacement`, `clusterStats`, `membersMemo`, `handleHostRequest`, `memoryClusterHub`, provider and HMAC seams — WinterCG-clean |
 | `@sigx/actors/cluster/frames` | the shared frame codec, for host-transport authors |
 | `@sigx/actors/socket-wire` | the client-facing socket protocol and codec, for adapter authors — WinterCG-clean |
+| `@sigx/actors/testing` | the conformance suites for [your own storage, reminders or transport](/actors/docs/testing-providers) — tests only |
 | `@sigx/actors/vite` | `sigxActors()`, `extractActors` |
 | `@sigx/actors/vite-client` | ambient types for `virtual:sigx-actors` (types only) |
 
 ## What the split protects
 
-**`./client` rides every bundle that touches an actor.** Its size budget is 5 kB, and 2 kB for
+**`./client` rides every bundle that touches an actor.** Its size budget is 5 kB, and 2.6 kB for
 `{ __actorRef, configureActors, fetchTransport }` alone. That is why
 [live reads](/actors/docs/live-reads) are driven from `./app` over the transport's `stream()`
 rather than shipping push logic here.
@@ -44,13 +45,13 @@ normally prevents; if you have reached for it in shared code, you want `@sigx/ac
 
 | Entry | Budget |
 |---|---|
-| `@sigx/actors` | 4.4 kB (`{ actor }` alone ≤ 2 kB) |
-| `./client` | 5 kB (≤ 2.3 kB with no router pulled in) |
-| `./app` | 6.5 kB |
-| `./job` | 3.1 kB |
-| `./server` | 8 kB |
-| `./cluster` | 14.2 kB |
-| `./cluster/frames` | 4.1 kB |
+| `@sigx/actors` | 4.8 kB (`{ actor }` alone ≤ 2 kB) |
+| `./client` | 5 kB (≤ 2.6 kB with no router pulled in) |
+| `./app` | 6.75 kB |
+| `./job` | 3.5 kB |
+| `./server` | 8.4 kB |
+| `./cluster` | 16.35 kB |
+| `./cluster/frames` | 4.55 kB |
 | `./socket-wire` | 2.5 kB |
 
 Enforced in CI by `size-limit`, with the tree-shaking guards as their own entries — so a
@@ -70,7 +71,7 @@ dispatch-middleware `dispatchStream` warning — which is why a bundler that doe
 are required; `@sigx/runtime-core`, `@sigx/vite` and `vite` are optional. There are **no
 runtime dependencies**.
 
-Core 0.14 or later. Every satellite package peer-depends on `@sigx/actors` itself.
+Core 1.0.1 or later. Every satellite package peer-depends on `@sigx/actors` itself.
 
 ## Next steps
 

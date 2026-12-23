@@ -44,7 +44,7 @@ import { jsonLanguagePack } from '@sigx/monaco-editor/languages/json';
 
 ## TypeScript and JSX
 
-`typescriptLanguagePack()` registers four language ids — `typescript`, `javascript`, `tsx`, and `jsx` — and configures Monaco's TS/JS compiler and diagnostics defaults (ESNext target/module, ReactJSX, `allowJs`, `noEmit`, NodeJs resolution, and more). It also registers completion and hover providers for the `tsx`/`jsx` ids so IntelliSense keeps working even when Shiki provides highlighting.
+`typescriptLanguagePack()` registers four language ids — `typescript`, `javascript`, `tsx`, and `jsx` — and configures Monaco's TS/JS compiler and diagnostics defaults (ESNext target/module, ReactJSX, `allowJs`, `noEmit`, NodeJs resolution, and more). It also adds completion, hover and error checking for the `tsx`/`jsx` ids, so IntelliSense keeps working even when Shiki provides highlighting.
 
 For SignalX apps, set `jsxImportSource` to `'sigx'` (it defaults to `'react'`):
 
@@ -62,7 +62,20 @@ configureMonaco({
 });
 ```
 
-Pass `skipJsxProviders: true` if you do not want the tsx/jsx completion and hover providers (for example when another integration owns them).
+Pass `skipJsxProviders: true` if you do not want completion, hover and error checking for tsx/jsx (for example when another integration owns them).
+
+### Type errors in the editor
+
+Editors for `typescript`, `javascript`, `tsx` and `jsx` underline type and syntax errors. The editor knows only the types you give it, so an import it can't find is underlined with "Cannot find module". There are two ways to deal with that:
+
+- **Give it the types**, with [`extraLibs`](#themes-and-extra-type-definitions).
+- **Hide type errors** and keep syntax errors, with `semanticValidation={false}` on a `tsx` or `jsx` editor:
+
+```tsx
+<MonacoEditor model={() => state.code} language="tsx" semanticValidation={false} />
+```
+
+For `typescript` and `javascript`, Monaco has one setting for all editors on the page: `diagnosticsOptions: { noSemanticValidation: true }` in the language pack.
 
 ## HTML, CSS, and JSON
 

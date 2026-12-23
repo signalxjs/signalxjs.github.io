@@ -74,6 +74,8 @@ export async function createEditor(options: CreateEditorOptions): Promise<Monaco
 
 Imperative low-level editor creation. Awaits `loadMonaco()`, creates a uniquely-named `file:///playground-<n><ext>` model, runs the TSX/JSX extension dance (creates the model as `typescript`/`javascript` so the TS worker treats it correctly, then swaps the model language to `tsx`/`jsx` for highlighting), merges shorthand options into Monaco defaults, wires `onChange` via `onDidChangeModelContent`, and returns the standalone code editor.
 
+Disposing the editor also disposes the model it made. A model you pass as `monacoOptions.model` or set yourself stays.
+
 Defaults: `theme` `'vs-dark'`, `readOnly` `false`, minimap off, `lineNumbers` `'on'`, `fontSize` `14`, `automaticLayout` `true`, `tabSize` `2`, `wordWrap` `'on'`, `fixedOverflowWidgets` `true`. `language` defaults to `'typescript'`.
 
 - `options` — see [CreateEditorOptions](#createeditoroptions).
@@ -95,6 +97,71 @@ SignalX component wrapper (created via `component<MonacoEditorProps>()`). On mou
 
 Renders a single `<div>` with `class` (default `'sigx-monaco-editor'`) and `style` (default `'width: 100%; height: 100%;'`). Calls `onReady` once with the live editor instance.
 
+### createDiffEditor
+
+```ts
+export function createDiffEditor(options: CreateDiffEditorOptions): Promise<MonacoDiffEditorInstance>
+```
+
+The same for a [diff editor](/monaco/docs/diff-editor). It makes a model for each side and disposes both with the editor. See [CreateDiffEditorOptions](#creatediffeditoroptions).
+
+### MonacoDiffEditor
+
+The component for `createDiffEditor()`. `original`, `modified`, `language`, `theme`, `readOnly`, `renderSideBySide` and `hideUnchangedRegions` are reactive. `fontSize`, `semanticValidation` and `monacoOptions` are read when the editor is created. See [MonacoDiffEditorProps](#monacodiffeditorprops).
+
+## Editor helpers
+
+These take a normal or a diff editor. What they return has a `dispose()` method.
+
+### onLineNumberClick
+
+```ts
+export function onLineNumberClick(
+    editor: MonacoCodeEditor | MonacoDiffEditorInstance,
+    callback: (click: LineNumberClick) => void,
+): Disposer
+
+interface LineNumberClick { line: number; side: 'original' | 'modified'; event: MouseEvent }
+```
+
+Calls you when a line number is clicked. A normal editor always reports `'modified'`.
+
+### mountViewZone
+
+```ts
+export function mountViewZone(
+    editor: MonacoCodeEditor | MonacoDiffEditorInstance,
+    options: ViewZoneOptions,
+    content: () => JSXElement,
+): Disposer
+```
+
+Renders a component below a line. See [ViewZoneOptions](#viewzoneoptions).
+
+### isSideBySide
+
+```ts
+export function isSideBySide(diff: MonacoDiffEditorInstance): boolean
+```
+
+Whether the diff editor shows two sides right now. `false` also when it is too narrow and Monaco switched to unified by itself.
+
+### modifiedAnchorFor
+
+```ts
+export function modifiedAnchorFor(diff: MonacoDiffEditorInstance, line: number): number
+```
+
+In the unified view: the line of the new version after which line `line` of the old version is shown.
+
+### languageForPath
+
+```ts
+export function languageForPath(path: string, monaco?: MonacoNamespace | null): string
+```
+
+The language id for a file name, from your registered language packs and, once Monaco is loaded, its own languages. `'plaintext'` if none matches.
+
 ## Language packs
 
 ### typescriptLanguagePack
@@ -103,7 +170,7 @@ Renders a single `<div>` with `class` (default `'sigx-monaco-editor'`) and `styl
 export function typescriptLanguagePack(options?: TypescriptPackOptions): LanguagePack
 ```
 
-Builds a `LanguagePack` registering four language ids: `typescript`, `javascript`, `tsx`, `jsx`. Its `setup()` configures Monaco's TS/JS compiler and diagnostics defaults (ESNext target/module, ReactJSX, `jsxImportSource` default `'react'`, `allowNonTsExtensions`, `allowJs`, `strict` `false`, `noEmit`, `esModuleInterop`, NodeJs resolution) and registers completion and hover providers for the tsx/jsx ids so IntelliSense keeps working when Shiki provides highlighting. `workerLabel`: `'typescript'`. Supports Monaco 0.55 (`monaco.typescript`) and older (`monaco.languages.typescript`).
+Builds a `LanguagePack` registering four language ids: `typescript`, `javascript`, `tsx`, `jsx`. Its `setup()` configures Monaco's TS/JS compiler and diagnostics defaults (ESNext target/module, ReactJSX, `jsxImportSource` default `'react'`, `allowNonTsExtensions`, `allowJs`, `strict` `false`, `noEmit`, `esModuleInterop`, NodeJs resolution) and registers completion, hover and error checking for the tsx/jsx ids. `workerLabel`: `'typescript'`. Supports Monaco 0.55 (`monaco.typescript`) and older (`monaco.languages.typescript`).
 
 Entry: `@sigx/monaco-editor/languages/typescript` or the main barrel.
 
@@ -212,12 +279,58 @@ export interface CreateEditorOptions {
     minimap?: boolean;
     lineNumbers?: 'on' | 'off' | 'relative';
     fontSize?: number;
+    semanticValidation?: boolean;
     monacoOptions?: MonacoEditorConstructionOptions;
     onChange?: (value: string) => void;
 }
 ```
 
 Options for `createEditor()`. `language` may be a generic id (`'typescript'`) or a JSX/TSX flavor. `monacoOptions` are merged on top of the derived defaults. `onChange` fires on every content change.
+
+`semanticValidation: false` hides type errors and leaves syntax errors, for code whose types the editor doesn't know. It works for `tsx` and `jsx`. For `typescript` and `javascript`, Monaco has one setting for all editors: `diagnosticsOptions` of the [language pack](#typescriptpackoptions).
+
+### CreateDiffEditorOptions
+
+```ts
+export interface CreateDiffEditorOptions {
+    container: HTMLElement;
+    original: string;
+    modified: string;
+    language?: string;
+    theme?: string;
+    readOnly?: boolean;                 // default true
+    renderSideBySide?: boolean;         // default true
+    hideUnchangedRegions?: boolean | HideUnchangedRegionsOptions;
+    fontSize?: number;
+    semanticValidation?: boolean;
+    monacoOptions?: MonacoDiffEditorConstructionOptions;
+    onChange?: (value: string) => void;
+}
+
+export interface HideUnchangedRegionsOptions {
+    enabled?: boolean;
+    revealLineCount?: number;           // lines shown per click on a folded region
+    minimumLineCount?: number;          // fold only regions at least this long
+    contextLineCount?: number;          // unchanged lines kept around a change
+}
+```
+
+Options for `createDiffEditor()`. `onChange` receives the new version's text.
+
+### MonacoDiffEditorProps
+
+The same fields as `CreateDiffEditorOptions` without `container`, all optional, plus `class`, `style` and `onReady(editor)`, which receives the live diff editor once.
+
+### ViewZoneOptions
+
+```ts
+export interface ViewZoneOptions {
+    afterLineNumber: number;            // 0 puts it above the first line
+    side?: 'original' | 'modified';     // default 'modified'
+    heightInPx?: number;                // used until the content is measured
+    ordinal?: number;                   // order of zones at the same line
+}
+```
 
 ### MonacoEditorProps
 
@@ -230,6 +343,7 @@ export interface MonacoEditorProps extends Define.Model<string> {
     minimap?: boolean;
     lineNumbers?: 'on' | 'off' | 'relative';
     fontSize?: number;
+    semanticValidation?: boolean;
     class?: string;
     style?: string | Record<string, string | number>;
     monacoOptions?: MonacoEditorConstructionOptions;
@@ -238,7 +352,7 @@ export interface MonacoEditorProps extends Define.Model<string> {
 }
 ```
 
-Props for the `<MonacoEditor />` component. Extends [`Define.Model<string>`](/core/api/types#definemodel), adding a `model` prop for [two-way binding](/monaco/docs/getting-started#two-way-model-binding) — when supplied it takes precedence over `value`. Use `value` (paired with `onChange`) for one-way binding. `value`/`language`/`theme`/`readOnly` are reactive. `class`/`style` control the container. `onReady` fires once with the live editor instance after creation.
+Props for the `<MonacoEditor />` component. Extends [`Define.Model<string>`](/core/api/types#definemodel), adding a `model` prop for [two-way binding](/monaco/docs/getting-started#two-way-model-binding) — when supplied it takes precedence over `value`. Use `value` (paired with `onChange`) for one-way binding. `value`/`language`/`theme`/`readOnly` are reactive; `semanticValidation` is read when the editor is created. `class`/`style` control the container. `onReady` fires once with the live editor instance after creation.
 
 ### TypescriptPackOptions
 
@@ -251,7 +365,7 @@ export interface TypescriptPackOptions {
 }
 ```
 
-Options for `typescriptLanguagePack()`. `jsxImportSource` defaults to `'react'` (pass `'sigx'` for SignalX apps). `compilerOptions`/`diagnosticsOptions` merge over the pack defaults. `skipJsxProviders` (default `false`) skips the tsx/jsx completion and hover providers.
+Options for `typescriptLanguagePack()`. `jsxImportSource` defaults to `'react'` (pass `'sigx'` for SignalX apps). `compilerOptions`/`diagnosticsOptions` merge over the pack defaults. They apply to `tsx` and `jsx` too. `skipJsxProviders` (default `false`) turns off completion, hover and error checking for `tsx` and `jsx`.
 
 ### JsonPackOptions
 
@@ -299,7 +413,7 @@ export interface MonacoPrebundledPluginOptions {
 }
 ```
 
-Options for `monacoPrebundledPlugin()`. `strategy` default `'prebundled'`. `publicPath` default `'/monaco-bundle'`. `cdnUrl`/`version` are used only for `'cdn'` (version default `'0.55.1'`). `languages` is currently informational (the prebundled bundle ships a fixed worker set).
+Options for `monacoPrebundledPlugin()`. `strategy` default `'prebundled'`. `publicPath` default `'/monaco-bundle'`. `cdnUrl`/`version` are used only for `'cdn'` (version default: the prebundled version, `'0.58.0'`). `languages` is currently informational (the prebundled bundle ships a fixed worker set).
 
 ### LanguagePack
 
@@ -352,7 +466,7 @@ The full `monaco-editor` module namespace type (`typeof import('monaco-editor')`
 export type MonacoEditorInstance = Monaco.editor.IStandaloneCodeEditor;
 ```
 
-A live standalone code editor instance. Declared in `types.ts` as `MonacoEditor`; re-exported from the main entry under the alias `MonacoEditorInstance` to avoid clashing with the `MonacoEditor` component.
+A live standalone code editor instance. Declared in `types.ts` as `MonacoEditor`; re-exported from the main entry under the alias `MonacoEditorInstance` to avoid clashing with the `MonacoEditor` component. `MonacoDiffEditorInstance` is the same for a diff editor.
 
 ### MonacoEditorConstructionOptions
 

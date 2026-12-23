@@ -1,0 +1,77 @@
+---
+title: Testing your own provider
+description: "@sigx/actors/testing — run the conformance suites against your own storage, reminders, schema setup or client transport"
+layout: docs
+category: Reference
+order: 805
+---
+
+# Testing your own provider
+
+<p class="lede">Written your own storage, reminders or client transport? `@sigx/actors/testing`
+has the test suites that the built-in providers run. Point one at your code and it tells you
+what is missing.</p>
+
+## Test a storage
+
+A suite is a list of cases. Each has a `name` and a `run()` that throws when the case fails, so
+it works with any test runner. With Vitest:
+
+```ts
+// my-storage.test.ts
+import { describe, it } from 'vitest';
+import { storageConformance } from '@sigx/actors/testing';
+import { myStorage } from '../src/my-storage';
+
+describe('my storage', () => {
+    for (const { name, run } of storageConformance) {
+        it(name, async (t) => {
+            const result = await run(async () => {
+                const prefix = crypto.randomUUID();     // empty for every case
+                const storage = myStorage({ prefix });
+                return {
+                    storage: () => storage,
+                    stop: () => storage.close(),
+                };
+            });
+            if (result) t.skip(result.skipped);
+        });
+    }
+});
+```
+
+The function you pass to `run()` makes a **harness**: your provider over an empty namespace,
+and `stop()` to clean up. Every case gets a new one.
+
+A case that can't run returns `{ skipped: '…' }` with the reason. Report it, as above, so that it
+doesn't look like a pass. Each case also has a `why`: what goes wrong in production if it fails.
+
+## The suites
+
+| Suite | Tests | The harness has |
+|---|---|---|
+| `storageConformance` | [`ActorStorage`](/actors/docs/storage) | `storage()`, `stop()` |
+| `remindersConformance` | [`ActorReminders`](/actors/docs/timers-and-reminders#pluggable-backends) | `reminders()`, `stop()` |
+| `bootstrapConformance` | Creating your tables, also when 8 hosts start at once (`BOOTSTRAP_RACERS`) | `bootstrap()`, `storage()`, `stop()` |
+| `socketTransportConformance` | A client [`ActorTransport`](/actors/docs/client) over a socket | `transport`, `host`, `stop()`. Your function receives the `actors` to serve |
+
+Optional settings:
+
+- **Storage:** `saveText: true` and `appendText: true` say that your storage has these methods.
+  The cases then fail when one is missing, instead of being skipped. Set them for a decorator
+  too: it is easy to forget to pass a method on.
+- **Storage and reminders:** `bootstrap()` creates your tables before the case starts.
+- **Reminders:** `tickDriven: false` when the platform fires the reminders and not the host's
+  clock. `singleActor: true` when one instance serves one actor. `reminders()` may be called more
+  than once in a case, and every instance must see the same data.
+
+## What they don't test
+
+Two writers saving at the same moment, where exactly one may win, depends on your database. Write
+that test yourself.
+
+## Next steps
+
+- [Storage](/actors/docs/storage): the interface and its rules
+- [Timers and reminders](/actors/docs/timers-and-reminders): what a reminder promises
+- [Transports](/actors/docs/transports): between hosts, which these suites don't cover
