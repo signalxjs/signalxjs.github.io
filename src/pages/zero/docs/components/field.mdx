@@ -89,13 +89,14 @@ const SignUp = component(({ signal }) => {
         <form>
             <Field.Root validate={(value) => (value === 'admin' ? 'That name is taken.' : null)}>
                 <Field.Label>User name</Field.Label>
-                <Input.Root model={() => state.user} name="user" required pattern="[a-z]{3,}">
+                <Input.Root model={() => state.user} name="user" required minlength={3} pattern="[a-z]+">
                     <Input.Control>
                         <Input.Input />
                     </Input.Control>
                 </Input.Root>
                 <Field.Error match="valueMissing">Choose a name.</Field.Error>
-                <Field.Error match="patternMismatch">Three or more small letters.</Field.Error>
+                <Field.Error match="tooShort">Three or more letters.</Field.Error>
+                <Field.Error match="patternMismatch">Only small letters.</Field.Error>
                 <Field.Error match="custom" />
             </Field.Root>
             <button>Sign up</button>
@@ -113,7 +114,9 @@ const SignUp = component(({ signal }) => {
   [`ValidityState`](https://developer.mozilla.org/docs/Web/API/ValidityState) names, or `custom` for
   yours. Without text of its own it shows the browser's message, or the one from `validate`.
 - **Without a `Field.Error`** the browser shows its own bubble.
-- For a minimum length use `pattern` or `validate`: an `Input` doesn't report `tooShort` today.
+- **`minlength` and `maxlength`** check only what the user typed. The browser lets a text through that your
+  code set, and an empty field: add `required` for that. This needs `sigx` 1.1.5; before, the browser
+  didn't report `tooShort` or `tooLong` for a bound value.
 
 A `Select` or `Combobox` needs a `name` for the browser's checks. Several fields share flags through a
 [Fieldset](/zero/docs/components/fieldset/).

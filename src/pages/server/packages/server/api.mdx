@@ -264,10 +264,23 @@ interface ServerFnInfo {
 ```ts
 class ServerFnError extends Error {
   readonly status: number;
+  readonly data?: unknown;
   constructor(status: number, message: string, data?: unknown);
 }
-function isServerFnError(error: unknown): error is ServerFnError;
+
+interface ServerFnErrorShape {
+  name: string;
+  message: string;
+  stack?: string;
+  cause?: unknown;
+  status: number;
+  code?: string;   // only in the client, e.g. 'version-skew'
+  data?: unknown;
+}
+function isServerFnError(error: unknown): error is ServerFnErrorShape;
 ```
+
+Check with `isServerFnError`, on the server and in the browser. `instanceof ServerFnError` is `false` for an error that the client stub throws.
 
 `ServerFnError` crosses the wire verbatim (`{ status, message, data }`) and never fires `onError`; every other throw is masked to a generic 500 in production.
 
