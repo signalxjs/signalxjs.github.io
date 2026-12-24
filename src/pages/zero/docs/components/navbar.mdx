@@ -1,6 +1,6 @@
 ---
 title: "Navbar"
-description: "The @sigx/zero Navbar component — the banner landmark bar on a native <header>, with start / center / end sections laid out along the reading direction and no behavior of its own."
+description: "The @sigx/zero Navbar component — the banner landmark bar on a native <header>, with start / center / end sections laid out along the reading direction and a flag while the page is scrolled."
 layout: docs
 category: ["Components", "Navigation"]
 order: 401
@@ -10,9 +10,8 @@ order: 401
 
 <p class="lede">The page-level bar: branding at one end, actions at the other, an optional
 centre. The root is a native `<header>` — the banner landmark at document scope — and the
-three sections are plain containers a design system distributes along a flex row. There is
-no state and no behavior; what zero adds is the anatomy and the logical `start` / `end`
-pair, so the bar mirrors under RTL for free.</p>
+three sections are plain containers a design system distributes along a flex row, mirrored under RTL.
+The bar knows when the page is scrolled under it.</p>
 
 ## Import
 
@@ -71,6 +70,28 @@ Every member takes `class`, and every part is selectable by its anatomy —
 at all. The parts are ordinary block containers; a design system's recipe decides that
 `root` is a flex row and how the three sections share it.
 
+### When the page is scrolled
+
+`Navbar.Root` carries `data-scrolled` as long as the page isn't at its top. Use it for a shadow or a
+background:
+
+```css
+[data-scope="navbar"][data-part="root"][data-scrolled] { box-shadow: var(--shadow-md); }
+```
+
+When something else than the page scrolls, such as your `<main>`, name it:
+
+```tsx
+let main: HTMLElement | null = null;
+
+<Navbar.Root scrollContainer={() => main}>…</Navbar.Root>
+<main ref={(el: HTMLElement | null) => { main = el; }}>…</main>
+```
+
+`scrollContainer` takes a function, a `{ current }` ref or the element. It may come after the bar. The flag
+is set once the bar has mounted, never in server-rendered HTML. zero-basic and zero-daisyui draw nothing
+for it.
+
 ### A bar that is not the page header
 
 `<header>` is the banner landmark only when it sits at document scope. Rendered inside an
@@ -81,7 +102,7 @@ so a `Navbar.Root` used as the top bar of a panel does not compete with the page
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `header` | — | — | The banner landmark. Carries the variant axes. |
+| `root` | `header` | — | `scrolled` | The banner landmark. Carries the variant axes. |
 | `start` | `div` | — | — | The reading-edge section. Inside `root`. |
 | `center` | `div` | — | — | The middle section. Inside `root`. |
 | `end` | `div` | — | — | The far-edge section. Inside `root`. |
@@ -97,6 +118,7 @@ direction rule. See [The anatomy contract](/zero/docs/anatomy-contract/).
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
+| `scrollContainer` | `HTMLElement`, `{ current }` or a function | the page | What `data-scrolled` watches. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
 

@@ -1,6 +1,6 @@
 ---
 title: "Breadcrumbs"
-description: "The @sigx/zero Breadcrumbs component — the APG breadcrumb trail as a labelled <nav> around an ordered list, rendering root / list / item / link / separator with the current link marked aria-current=\"page\"."
+description: "The @sigx/zero Breadcrumbs component — the APG breadcrumb trail as a labelled <nav> around an ordered list, rendering root / list / item / link / separator folding a long trail, with the current link marked aria-current=\"page\"."
 layout: docs
 category: ["Components", "Navigation"]
 order: 402
@@ -10,8 +10,8 @@ order: 402
 
 <p class="lede">The trail from the hierarchy's root to the page the user is on. A `<nav>`
 landmark named "Breadcrumb" wraps an `<ol>` — order is the meaning — and the link for the
-current page carries `aria-current="page"`. There is no behavior: links navigate, the browser
-does the rest, and the separator is punctuation for the eye that the ear never hears.</p>
+current page carries `aria-current="page"`. The separator is `aria-hidden`: it is there for the eye
+only. A long trail can fold its middle behind a button.</p>
 
 ## Import
 
@@ -20,8 +20,9 @@ import { Breadcrumbs } from '@sigx/zero/breadcrumbs';
 ```
 
 `Breadcrumbs` is a compound: `Breadcrumbs.Root`, `Breadcrumbs.List`, `Breadcrumbs.Item`,
-`Breadcrumbs.Link`, `Breadcrumbs.Separator`. It is also re-exported from the `@sigx/zero`
-root, together with `breadcrumbsAnatomy`.
+`Breadcrumbs.Link`, `Breadcrumbs.Separator`, `Breadcrumbs.Ellipsis`,
+`Breadcrumbs.EllipsisTrigger`. It is also re-exported from the `@sigx/zero` root, together with
+`breadcrumbsAnatomy` and `useBreadcrumbsContext`.
 
 ## Usage
 
@@ -60,6 +61,48 @@ a *state*, not a flag — the same activation pair tabs use for the selected tab
 system styles `[data-state="active"]` on the link, and the one `active` link per trail is the
 contract.
 
+### A long trail
+
+```tsx
+import { component } from 'sigx';
+import { Breadcrumbs } from '@sigx/zero/breadcrumbs';
+
+const trail = ['Home', 'Products', 'Audio', 'Headphones', 'Model 7'];
+
+const Trail = component(() => () => (
+    <Breadcrumbs.Root maxItems={3}>
+        <Breadcrumbs.List>
+            <Breadcrumbs.Item>
+                <Breadcrumbs.Link href="/">Home</Breadcrumbs.Link>
+                <Breadcrumbs.Separator />
+            </Breadcrumbs.Item>
+            <Breadcrumbs.Ellipsis>
+                <Breadcrumbs.EllipsisTrigger />
+                <Breadcrumbs.Separator />
+            </Breadcrumbs.Ellipsis>
+            {trail.slice(1).map((name, i) => (
+                <Breadcrumbs.Item key={name}>
+                    <Breadcrumbs.Link href={`/${name}`} current={i === 3}>{name}</Breadcrumbs.Link>
+                    {i < 3 && <Breadcrumbs.Separator />}
+                </Breadcrumbs.Item>
+            ))}
+        </Breadcrumbs.List>
+    </Breadcrumbs.Root>
+));
+```
+
+With more than `maxItems` items the middle is hidden, and a `…` button takes its place. Pressing it shows
+the whole trail and moves the focus to the first link that came back.
+
+- One item stays before the `…` and one after it. `itemsBeforeCollapse` and `itemsAfterCollapse` change
+  that.
+- Put the `Ellipsis` right after the items that stay in front. A console warning tells you when it is
+  missing or in the wrong place.
+- `model:expanded` says whether the whole trail is shown, so a new page can fold it again.
+- `label` on the trigger names it: `` label={(n) => `${n} weitere anzeigen`} ``. The default is
+  `"Show n more breadcrumbs"`.
+- The trail folds once the component has mounted. Server-rendered HTML has all of it.
+
 ### A localised landmark name
 
 ```tsx
@@ -97,9 +140,11 @@ destination without restating it.
 |---|---|---|---|---|
 | `root` | `nav` | — | — | `aria-label` from `label`. Carries the variant axes. |
 | `list` | `ol` | — | — | The ordered trail. Inside `root`. |
-| `item` | `li` | — | — | One crumb. Inside `list`. |
+| `item` | `li` | `open` \| `closed` | — | One crumb. Hidden in `closed`, while the trail is folded. Inside `list`. |
 | `link` | `a` | `active` \| `inactive` | — | `aria-current="page"` when `active`. `asChild`. |
-| `separator` | `span` | — | — | `aria-hidden` punctuation after the link, inside `item`. Default glyph `/`. |
+| `separator` | `span` | — | — | `aria-hidden` punctuation after the link, inside `item` or `ellipsis`. Default glyph `/`. |
+| `ellipsis` | `li` | `open` \| `closed` | — | Stands for the hidden items. Hidden in `closed`, while nothing is folded. Inside `list`. |
+| `ellipsis-trigger` | `button` | — | `focus-visible`, `pressed`, `press-animating` | `aria-expanded="false"`, `aria-label`; content `…`. Inside `ellipsis`. `asChild`. |
 
 Every part carries `data-scope="breadcrumbs"` and `data-part="<part>"`. There is no
 `disabled` flag on a link: an anchor that must not navigate is an anchor you do not render as
@@ -113,11 +158,16 @@ a link — put the text in the item directly. See
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `label` | `string` | `'Breadcrumb'` | Accessible name of the navigation landmark. |
+| `maxItems` | `number` | — | Fold the trail when it has more items than this. |
+| `itemsBeforeCollapse` / `itemsAfterCollapse` | `number` | `1` | Items that stay before and after the `…`. |
+| `model:expanded` | `boolean` | — | Two-way binding: the whole trail is shown. |
+| `defaultExpanded` | `boolean` | `false` | Initial state when uncontrolled. |
+| `expandedChange` | event `(expanded: boolean)` | — | Fires when the trail is unfolded. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
 | `aria-*` / `data-*` / `id` / `title` / `role` | HTML attributes | — | Forwarded. An app `aria-label` replaces the default `'Breadcrumb'` (`label` still wins). |
 
-### `Breadcrumbs.List`, `Breadcrumbs.Item`
+### `Breadcrumbs.List`, `Breadcrumbs.Item`, `Breadcrumbs.Ellipsis`
 
 `class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
 
@@ -127,6 +177,14 @@ a link — put the text in the item directly. See
 |---|---|---|---|
 | `href` | `string` | — | The link destination; part of the `asChild` bag. |
 | `current` | `boolean` | `false` | This is the page the user is on: `aria-current="page"` + `data-state="active"`. |
+| `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
+| `class` | `string` | — | Extra classes. |
+
+### `Breadcrumbs.EllipsisTrigger`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `(hiddenCount: number) => string` | `"Show n more breadcrumbs"` | Accessible name of the button. |
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
 

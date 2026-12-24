@@ -20,8 +20,8 @@ state.</p>
 import { Collapsible } from '@sigx/zero/collapsible';
 ```
 
-`Collapsible` is a compound: `Collapsible.Root`, `Collapsible.Trigger`, `Collapsible.Panel`.
-It is also re-exported from the `@sigx/zero` root, together with `collapsibleAnatomy` and
+`Collapsible` is a compound: `Collapsible.Root`, `Collapsible.Trigger`, `Collapsible.Panel`,
+`Collapsible.Indicator`. It is also re-exported from the `@sigx/zero` root, together with `collapsibleAnatomy` and
 `useCollapsibleContext`.
 
 ## Usage
@@ -66,20 +66,70 @@ pass `defaultOpen` to keep the state inside the component; `openChange` fires ei
 renders `data-disabled`. A `<summary>` has no `disabled` attribute of its own, so the trigger
 announces it through `aria-disabled="true"` and stays a tab stop.
 
+### A chevron
+
+```tsx
+<Collapsible.Trigger>Release notes<Collapsible.Indicator /></Collapsible.Trigger>
+```
+
+`Collapsible.Indicator` in the trigger is a mark that shows open or closed. The design system draws it. Put
+your own icon inside to replace it.
+
+### A trigger somewhere else
+
+A `<summary>` only works as the first child of its `<details>`. To put the trigger in a card's header or a
+toolbar, set `native={false}`:
+
+```tsx
+import { component } from 'sigx';
+import { Button } from '@sigx/zero/button';
+import { Card } from '@sigx/zero/card';
+import { Collapsible } from '@sigx/zero/collapsible';
+
+const Notes = component(() => () => (
+    <Collapsible.Root native={false}>
+        <Card.Root>
+            <Card.Header>
+                <Card.Title>Release notes</Card.Title>
+                <Collapsible.Trigger asChild>
+                    {(c) => <Button.Root lend={c}>Show details</Button.Root>}
+                </Collapsible.Trigger>
+            </Card.Header>
+            <Collapsible.Panel><Card.Body>…</Card.Body></Collapsible.Panel>
+        </Card.Root>
+    </Collapsible.Root>
+));
+```
+
+The root is then a `<div>` and the trigger a `<button>` that can sit anywhere inside it. The trigger takes
+`asChild` and [`lend`](/zero/docs/composition/), which both throw without `native={false}`. Searching the page
+still finds the closed text and opens it, in browsers with `hidden="until-found"`.
+
+What you give up: server-rendered HTML no longer opens without JavaScript. `native` is read once, when the
+component is created.
+
+### Opened by the browser
+
+When the browser opens the panel itself, because the user searched the page or followed a `#link` into it,
+the model follows. A disabled one is closed again.
+
 ## Anatomy
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `details` | `open` \| `closed` | `disabled` | The native `open` attribute is rendered from the model. Carries the variant axes. |
-| `trigger` | `summary` | `open` \| `closed` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-expanded`, `aria-controls` → the panel, `aria-disabled`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `root`. |
-| `panel` | `div` | `open` \| `closed` | — | Carries the id the trigger controls. Inside `root`. |
+| `root` | `details`, or `div` | `open` \| `closed` | `disabled` | The native `open` attribute is rendered from the model. Carries the variant axes. |
+| `trigger` | `summary`, or `button` | `open` \| `closed` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-expanded`, `aria-controls` → the panel, `aria-disabled`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `root`. |
+| `indicator` | `span` | `open` \| `closed` | — | Optional mark, `aria-hidden`. In the trigger. |
+| `panel` | `div` | `open` \| `closed` | — | Named by the trigger. Carries its size as `--collapsible-panel-height` and `--collapsible-panel-width`. Inside `root`. |
+
+The second element is the one with `native={false}`.
 
 Every part carries `data-scope="collapsible"` and `data-part="<part>"`. The `<summary>`
 conveys expansion natively in most assistive technology; the explicit `aria-expanded` /
-`aria-controls` pair covers the rest. A closed `<details>` hides everything after its summary,
-so a `closed` rule on the panel never paints — a design system animates the `open` transition
-on `panel` and styles the trigger's `open` / `closed` states (the chevron). Ids are SSR-safe
-and stable across hydration. See [The anatomy contract](/zero/docs/anatomy-contract/).
+`aria-controls` pair covers the rest. A design system can animate the close: see
+[Accordion](/zero/docs/components/accordion/#animating-the-close), which works the same way. With
+`native={false}` the closed panel has `hidden="until-found"`, which browsers don't collapse to nothing, so
+the design system does (`&[hidden]`). Ids are SSR-safe and stable across hydration. See [The anatomy contract](/zero/docs/anatomy-contract/).
 
 ## Props
 
@@ -90,17 +140,23 @@ and stable across hydration. See [The anatomy contract](/zero/docs/anatomy-contr
 | `model` | `boolean` | — | Two-way binding of the open state. |
 | `defaultOpen` | `boolean` | `false` | Initial state when uncontrolled. |
 | `openChange` | event `(open: boolean)` | — | Fires whenever the open state changes. |
+| `native` | `boolean` | `true` | `<details>` and `<summary>`. `false`: a `<div>` and a `<button>` that can sit anywhere. |
 | `disabled` | `boolean` | `false` | The trigger ignores activation; renders `data-disabled` on root and trigger. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the `<details>`. |
 
 ### `Collapsible.Trigger`
 
-`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Renders the `summary` part around its children.
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `asChild` | `boolean` | `false` | Render through the default slot. Only with `native={false}`. |
+| `lend` | another part's bag | — | Take over the bag of a part around this one, such as a tooltip's trigger. Only with `native={false}`. |
+| `class` | `string` | — | Extra classes. |
 
-### `Collapsible.Panel`
+### `Collapsible.Panel`, `Collapsible.Indicator`
 
-`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Renders the `panel` part around its children.
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). The trigger and
+the panel take no `id`, because they point at each other's.
 
 ## Keyboard
 
