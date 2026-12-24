@@ -109,6 +109,28 @@ The `define*` helpers are identity functions with typing — they narrow literal
 type-check against the declared vocabulary. [Tokens](/zero/docs/tokens/) and
 [Recipes](/zero/docs/recipes/) cover every field.
 
+## The page itself
+
+Neither zero nor a design system touches `<body>`, so it keeps the browser's margin, white background
+and serif font. `documentCss` sets them from your tokens, if you want that:
+
+```ts
+import { defineDesignSystem, documentCss, layoutCss, layoutRecipes } from '@sigx/zero-kit/define';
+import { recipes } from './recipes.js';
+import { tokens } from './tokens.js';
+
+export const designSystem = defineDesignSystem({
+    name: 'acme',
+    tokens,
+    recipes: [...layoutRecipes(tokens), ...recipes],
+    css: [layoutCss(tokens), documentCss(tokens, { ground: 'base-200' })],
+});
+```
+
+It takes the margin away, makes the page as tall as the window, and gives it a background, a text
+colour and the `sans` font. `ground` is the background, `base-100` unless you say so, `font` another of
+your fonts, and `fullHeight: false` leaves the height alone. The app's own CSS wins over it.
+
 ## Build
 
 Every design system runs the same pipeline — merge any ecosystem fragments, validate,
