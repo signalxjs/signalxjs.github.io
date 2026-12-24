@@ -118,6 +118,27 @@ prefetch('/blog/hello-world');
 
 It is wired automatically in the generated client entry; opt out globally with `spaNavigation: false` (see [Configuration → SPA navigation](/ssg/docs/configuration#spa-navigation)).
 
+## Title and head tags
+
+After a click on a link, the page changes without a full load. `createPageHead` then gives the document the title of the new page and the tags that describe it: description, canonical link, robots, Open Graph, Twitter and JSON-LD. Screen readers announce the new title.
+
+The generated client entry does this. In a client entry of your own, create it before the router:
+
+```tsx
+import { createRouter, createWebHistory } from '@sigx/router';
+import { createPageHead } from '@sigx/ssg/client';
+import routes from 'virtual:ssg-routes';
+
+const head = createPageHead({ siteTitle: 'My site', prerendered: import.meta.env.PROD });
+const router = createRouter({ history: createWebHistory(), routes });
+head.install(router);
+```
+
+- The tags come from the page's own HTML file, so they are what a full load shows, with everything your `transformHtml` hook did. That is one more request, after the page is there.
+- The dev server has no such files. There only the title changes, to the one in the page's `meta`.
+- What a page sets itself, with `useHead` or `document.title`, stays.
+- Other tags in a page's `meta.head` change only on a full load.
+
 ## Rendering-mode helpers
 
 ```ts
