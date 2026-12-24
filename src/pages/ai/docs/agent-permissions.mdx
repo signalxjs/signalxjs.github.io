@@ -1,0 +1,136 @@
+---
+title: Permissions
+description: "Decide which tools an agent may use: policies, asking a person, and what a policy can't protect you from"
+layout: docs
+category: Agents
+order: 230
+---
+
+# Permissions
+
+<p class="lede">Before a tool runs, the agent asks your session. A policy answers, or a person does. Claude Code, Codex and the other programs run some tools without asking, so read [what a policy doesn't see](#what-a-policy-doesnt-see) too.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+```ts
+import { allowReadOnly, denyTools, firstMatch } from '@sigx/ai-agent';
+
+const session = await agent.session({
+    policy: firstMatch(denyTools(['delete_file']), allowReadOnly),
+});
+```
+
+## How a call is decided
+
+When the agent asks if a tool may run:
+
+1. Was it allowed for the whole session before? It runs.
+2. The policy decides.
+3. If the policy has no opinion, a person is asked. With `interactive: false` there is nobody, so the answer is no.
+
+**With `modelAgent`, a session without a policy asks before every tool**, and with `interactive: false` it refuses them all. The other agents decide themselves what they ask about. Codex even asks less when there is no policy, so always give it one. See [the table](#what-a-policy-doesnt-see).
+
+A refused call doesn't stop the turn. The model is told why, and goes on.
+
+## Policies that are ready
+
+| Policy | |
+|---|---|
+| `allowReadOnly` | Allows tools marked with `annotations: { readOnly: true }` |
+| `allowTools(names)`, `denyTools(names)` | Allows or refuses these tools |
+| `firstMatch(...policies)` | Asks them in order. The first one with an opinion decides. |
+| `allowAll`, `denyAll` | Allows or refuses every tool |
+
+They have no opinion on other tools, so those go to a person. Order matters in `firstMatch`: put what you refuse first.
+
+`readOnly` is what the tool's author says about it. Nothing checks it.
+
+## Write your own
+
+A policy is a function. It returns a decision, or `undefined` for no opinion:
+
+```ts
+import { rule } from '@sigx/ai-agent';
+
+const noSecrets = rule('no-secrets', (request) => {
+    const { path } = (request.input ?? {}) as { path?: string };
+    if (request.kind === 'permission' && path?.endsWith('.env')) {
+        return {
+            type: 'permission',
+            outcome: 'deny',
+            scope: 'once',
+            message: 'That file holds secrets.',
+        };
+    }
+    return undefined;
+});
+```
+
+`request` has the `toolName`, its `input`, `annotations`, a `category` for coding tools, and `source`: `'client'` for your own tools, `'native'` for the agent's, `'mcp'` for tools from an MCP server. Return `'ask'` to always ask a person. The function may be async.
+
+The name you give `rule` is in the `request-resolved` event as `ruleId`, so a log shows which rule decided.
+
+## Ask a person
+
+In an interactive session, the turn stops with a `request` event until you call `respond`:
+
+```ts
+for await (const event of session.prompt('Close the first incident.')) {
+    if (event.type !== 'request' || event.kind !== 'permission') continue;
+
+    const yes = await askSomeone(`Allow ${event.toolName}?`);
+    await session.respond(event.requestId, {
+        type: 'permission',
+        outcome: yes ? 'allow' : 'deny',
+        scope: 'once',
+    });
+}
+```
+
+- **The event has the tool's name but not its input.** That is in the `tool-call` event with the same `callId`. Show it, or nobody can judge the question.
+- **An answer can take forever.** Set `requestTimeoutMs` when you open the session. Then no answer means no.
+- With `scope: 'session'`, you allow it from now on. **For `modelAgent`, that is the whole tool, with any input.** Other agents often remember something narrower, such as one command. The event's `permissionKey` shows what would be remembered.
+- A `message` with a no is shown to the model.
+
+## Questions with choices
+
+An agent can also ask something other than "may I?". Then `kind` is `'input'`:
+
+| | |
+|---|---|
+| `message` | The question as text |
+| `options` | Choices with an `id` and a `label`, if there are any |
+| `schema` | A JSON Schema for the answer. You can build a form from it. |
+
+```ts
+await session.respond(event.requestId, { type: 'input', answers: { city: 'Oslo' } });
+```
+
+`answers` has the shape that `schema` describes. To decline, send `{ type: 'cancel' }`. Without a person, such a question is declined.
+
+## What a policy doesn't see
+
+**A policy is not a sandbox.** It answers when it is asked. It can't stop what it isn't asked about, and it doesn't see what an allowed command does.
+
+With `modelAgent`, every call to one of your tools reaches the policy. With the programs, it depends on them:
+
+| Agent | Can run without your policy | What you can do |
+|---|---|---|
+| Claude Code | Its tools that only read, in its default permission mode, with or without a policy. More in the modes `acceptEdits`, `auto` and `bypassPermissions`, and whatever its settings files allow if you load them. | Don't change `permissionMode` and `settingSources`. By default, it asks before the rest and loads no settings files. |
+| Codex | With a policy: commands that Codex itself trusts. **Without a policy: whatever Codex decides, also commands and changes to files in its folder.** | Always give a `policy`, or set `approvalPolicy: 'untrusted'`. With `'never'` it asks about nothing. Set `sandbox: 'read-only'` if it only has to read. |
+| Copilot | Reading files in its working directory, with or without a policy | Leave tools out with `excludedTools` |
+| ACP agents | Whatever the program doesn't ask about, with or without a policy. We can't see it, and we haven't checked it per program. | That program's own settings |
+
+This table comes from the source and types of the adapters. It wasn't tried against the real programs.
+
+Two more gaps to know:
+
+- **A command is only text.** A rule about paths doesn't find the path inside `cat /etc/passwd`. If you allow commands, you allow what they can do.
+- **Your own tools do what they do.** A policy decides if `execute` runs. Check inside it that this input is fine.
+
+So for work you can't check beforehand, limit the machine too: run the agent in a container or as a user that can only reach what it needs, without keys it doesn't need.
+
+## Next steps
+
+- [Ask before a tool runs](/ai/docs/tool-approval/): approval in a chat without an agent
+- [Capabilities](/ai/docs/agent-capabilities/)

@@ -41,6 +41,7 @@ interface StreamTextOptions {
     temperature?: number;
     signal?: AbortSignal;
     output?: { schema: StandardSchemaV1; jsonSchema?: JsonSchema; name?: string };
+    onToolApproval?: (call: ToolApprovalCall, ctx: ToolApprovalContext) => ToolApprovalDecision;
     onStep?: (step: StepInfo) => void; // after each answer from the model
     steer?: () => ModelUserMessage[];  // experimental
     providerOptions?: Record<string, unknown>;
@@ -76,12 +77,13 @@ function defineTool(options: {
     input: StandardSchemaV1;
     jsonSchema?: JsonSchema;           // when `input` can't provide one
     strict?: boolean;
+    needsApproval?: boolean | ((input, ctx) => boolean | Promise<boolean>);
     annotations?: ToolAnnotations;
     execute: (input, ctx: { signal: AbortSignal; toolCallId: string }) => unknown;
 }): Tool
 ```
 
-`annotations` describes what the tool does: `readOnly`, `destructive`, `idempotent`, `openWorld`. The engine doesn't act on them.
+`annotations` describes what the tool does: `readOnly`, `destructive`, `idempotent`, `openWorld`. The engine doesn't act on them, but an [agent's policy](/ai/docs/agent-permissions/) can. `needsApproval` and `onToolApproval`: [Ask before a tool runs](/ai/docs/tool-approval/).
 
 ### Helpers
 
@@ -121,6 +123,58 @@ Call them in a component's setup. The entry also exports `userMessage`, `createM
 ## `@sigx/ai/ui`
 
 `uiTool({ catalog?, name?, description?, execute? })`: a tool named `render_ui` unless you change it. `uiToolJsonSchema` and `uiToolInputSchema` are its two schemas.
+
+## `@sigx/ai-agent`
+
+An early version: a new minor version can change these.
+
+```ts
+function modelAgent(options: { model: LanguageModel; tools?: AnyTool[]; system?: string; maxSteps?: number }): Agent
+
+interface Agent {
+    id: string;
+    capabilities: AgentCapabilities;
+    session(options?: SessionOptions): Promise<AgentSession>;
+    listSessions?(): Promise<SessionSummary[]>;
+    dispose(): Promise<void>;          // closes all sessions
+}
+
+interface SessionOptions {
+    system?: string;
+    model?: string;
+    tools?: AnyTool[];
+    policy?: Policy;
+    interactive?: boolean;             // default true
+    requestTimeoutMs?: number;         // default: no limit
+    resume?: SessionRef;
+    fork?: boolean;                    // with `resume`
+    agents?: Record<string, AgentDefinition>;
+    signal?: AbortSignal;
+}
+
+interface AgentSession {
+    id: string;
+    ref: SessionRef;
+    prompt(input: string | PromptPart[], options?: { output?: OutputSpec; signal?: AbortSignal; turnId?: string }): AgentTurn;
+    respond(requestId: string, decision: Decision): Promise<void>;
+    cancel(target?: { agentId?: string }): Promise<void>;
+    configure?(patch: Record<string, string>): Promise<void>;
+    subscribe(from?: { epoch: number; seq: number }): AsyncIterable<AgentEvent>;
+    close(): Promise<void>;
+}
+
+interface AgentTurn extends AsyncIterable<AgentEvent> {
+    id: string;
+    result: Promise<TurnResult>;       // stopReason, usage?, costUsd?, output?, error?
+}
+```
+
+| | |
+|---|---|
+| `allowReadOnly`, `allowTools`, `denyTools`, `allowAll`, `denyAll`, `firstMatch`, `rule` | [Permissions](/ai/docs/agent-permissions/) |
+| `createTranscript`, `reduceAgentEvent`, `toUIMessages`, `toChatStream` | [Events](/ai/docs/agent-events/#make-messages-from-it) |
+| `AgentError` | Has a `code`: `auth_required`, `rate_limited`, `context_exceeded`, `process_exited`, `provider_error` or `protocol_error` |
+| `SessionBusyError` | A prompt during a turn, for an agent without `steer` |
 
 ## Providers
 
@@ -176,7 +230,8 @@ What the server sends, one per line. A turn starts with `start` and ends with `f
 | `reasoning`, `reasoning-end` | `delta`; `providerData?` |
 | `tool-input` | `id`, `name`, `delta`: a piece of the input as JSON text |
 | `tool-call` | `id`, `name`, `input` |
-| `tool-result` | `id`, `output`, `isError?` |
+| `tool-approval-request` | `id`: this call needs a yes |
+| `tool-result` | `id`, `output`, `isError?`, `denied?` |
 | `finish` | `reason`, `usage?`, `output?` |
 | `error` | `message` |
 
