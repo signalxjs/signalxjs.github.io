@@ -1,0 +1,56 @@
+---
+title: Agents
+description: "What an agent is in SignalX, when a chat is enough, and which @sigx/ai-agent package you need"
+layout: docs
+category: Agents
+order: 200
+---
+
+# Agents
+
+<p class="lede">An agent gets a task and works on it by itself: it looks things up, uses tools and decides what to do next. `@sigx/ai-agent` gives you one way to run agents, whether it is your own model or a finished tool such as Claude Code.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+## Chat or agent?
+
+| You want | Use |
+|---|---|
+| A chat in your app, perhaps with a few tools | [`useChat`](/ai/docs/chat/). It is simpler, and your server keeps nothing between messages. |
+| A job without a person: a nightly report, a check in CI | An agent |
+| Work that takes minutes, which several people or tabs can follow | An agent |
+| Claude Code, Codex, Copilot or Gemini CLI inside your own app | An agent |
+
+## How it fits together
+
+- An **agent** is what does the work: a model with tools, or a program such as Codex.
+- A **session** is one conversation with it. It remembers what was said.
+- A **turn** is one prompt and everything the agent does with it.
+- **Events** tell you what happens: text, tool calls, questions.
+- A **policy** decides which tools may run.
+
+Your code is the same for every agent. What one of them can't do, it says in its [capabilities](/ai/docs/agent-capabilities/).
+
+## The packages
+
+| Package | Runs |
+|---|---|
+| `@sigx/ai-agent` | Your own model with your own tools, through `modelAgent`. Works on a server, on edge platforms and in the browser. |
+| `@sigx/ai-agent-claude-code` | Claude Code |
+| `@sigx/ai-agent-codex-cli` | Codex CLI |
+| `@sigx/ai-agent-copilot-cli` | GitHub Copilot CLI |
+| `@sigx/ai-agent-acp` | Any program that speaks the [Agent Client Protocol](https://agentclientprotocol.com), such as Gemini CLI or Cursor |
+
+You always need the first one. The others start a program on your machine or server, so they need Node, and that program's own sign-in. They use `@sigx/ai-agent-node`, which is installed with them.
+
+The names follow a rule: `@sigx/ai-anthropic` and `@sigx/ai-openai` are **models** from a company. `@sigx/ai-agent-…` is an **agent**, named after the product.
+
+## Before you let one work
+
+An agent runs tools without you watching each step. Claude Code and the others can change files and run commands on the machine they are on. Read [Permissions](/ai/docs/agent-permissions/) before you start one on anything you care about.
+
+## Next steps
+
+- [Your first agent](/ai/docs/first-agent/): a few lines, no key
+- [Events](/ai/docs/agent-events/)
+- [Permissions](/ai/docs/agent-permissions/)

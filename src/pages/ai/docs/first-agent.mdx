@@ -1,0 +1,108 @@
+---
+title: Your first agent
+description: "Run an agent in a few lines without a key, then switch to a real model and give it a tool"
+layout: docs
+category: Agents
+order: 210
+---
+
+# Your first agent
+
+<p class="lede">You need Node 20.19 or newer and a terminal. The first version runs on a scripted model, so it needs no key.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+## 1. Run one
+
+```bash
+npm init -y
+npm install @sigx/ai @sigx/ai-agent
+```
+
+```js
+// agent.mjs
+import { modelAgent } from '@sigx/ai-agent';
+import { mockModel } from '@sigx/ai/testing';
+
+const agent = modelAgent({ model: mockModel() });
+const session = await agent.session();
+
+const turn = session.prompt('Hello!');
+for await (const event of turn) {
+    if (event.type === 'part-delta') process.stdout.write(event.delta);
+}
+
+await agent.dispose();
+```
+
+```bash
+node agent.mjs
+```
+
+It prints `Hello from the mock model.`
+
+## 2. Use a real model
+
+Install a provider and change the model:
+
+```bash
+npm install @sigx/ai-anthropic @anthropic-ai/sdk
+```
+
+```js
+import { anthropic } from '@sigx/ai-anthropic';
+
+const agent = modelAgent({ model: anthropic().model('claude-opus-5-6') });
+```
+
+The key comes from the variable `ANTHROPIC_API_KEY`. [Models and keys](/ai/docs/providers/) has OpenAI and the options.
+
+## 3. Give it a tool
+
+```bash
+npm install zod
+```
+
+```js
+import { allowReadOnly, modelAgent } from '@sigx/ai-agent';
+import { defineTool } from '@sigx/ai';
+import { z } from 'zod';
+
+const listIncidents = defineTool({
+    name: 'list_incidents',
+    description: 'The open incidents.',
+    input: z.object({}),
+    annotations: { readOnly: true },
+    execute: () => ['Login is slow', 'Emails are late'],
+});
+
+const agent = modelAgent({ model, tools: [listIncidents] });
+const session = await agent.session({
+    interactive: false,
+    policy: allowReadOnly,
+});
+
+const turn = session.prompt('What is wrong right now?');
+```
+
+- `annotations: { readOnly: true }` says that the tool changes nothing.
+- `policy: allowReadOnly` lets such tools run.
+- `interactive: false` says that nobody is there to ask. Every other tool is refused.
+
+**Leave out both, and the agent waits.** A session is interactive from the start: it asks before each tool, and stops until someone [answers](/ai/docs/agent-permissions/#ask-a-person).
+
+## Wait for the end
+
+If you don't need the text as it arrives, wait for the result:
+
+```js
+const result = await session.prompt('What is wrong right now?').result;
+if (result.stopReason !== 'end_turn') console.error(result.stopReason, result.error);
+```
+
+A model that fails doesn't throw. `stopReason` is `'error'` then, and `error` says why.
+
+## Next steps
+
+- [Events](/ai/docs/agent-events/): everything a turn tells you
+- [Permissions](/ai/docs/agent-permissions/): what may run

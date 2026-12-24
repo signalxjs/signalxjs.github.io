@@ -1,0 +1,118 @@
+---
+title: Events
+description: "Follow an agent's session: turns, text, tool calls and token counts, and how to turn them into messages for a page"
+layout: docs
+category: Agents
+order: 220
+---
+
+# Events
+
+<p class="lede">Everything that happens in a session is an event: a piece of text, a tool call, a question. Events are plain JSON, so you can store them or send them to another machine.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+## Follow one turn
+
+```ts
+const turn = session.prompt('What is wrong right now?');
+
+for await (const event of turn) {
+    if (event.type === 'part-delta') process.stdout.write(event.delta);
+    if (event.type === 'tool-call') console.log(`\n[${event.name}]`);
+}
+
+const { stopReason, usage } = await turn.result;
+```
+
+You don't have to read the events. The turn runs either way.
+
+`stopReason` is `'end_turn'` when the agent finished. Otherwise it is `'max_tokens'`, `'max_turns'`, `'refusal'`, `'cancelled'` or `'error'`.
+
+`session.cancel()` stops the turn that runs.
+
+## Follow the whole session
+
+```ts
+for await (const event of session.subscribe({ epoch: 0, seq: 0 })) {
+    save(event);
+}
+```
+
+This gives you the events so far and then the new ones, until the session closes. Without an argument, you only get the new ones.
+
+- Each event has an `epoch` and a `seq`. `seq` counts up by one. `epoch` goes up when a session is resumed. To continue where you stopped, pass the last two you saw.
+- **A session keeps its last 2,000 events.** Each piece of text is one, so a few long answers fill it. Subscribe early, or keep the transcript. In 0.2.3, starting from `{ epoch: 0, seq: 0 }` after that [leaves out the beginning](https://github.com/signalxjs/ai/issues/227) without an error.
+- A turn can begin without a prompt from you. Claude Code does that when a job in the background has finished. You only see it through `subscribe()`.
+
+## The events
+
+| `type` | Tells you |
+|---|---|
+| `turn-start`, `turn-end` | A turn begins and ends. `turn-end` has `stopReason`, `usage`, `output` and `error`. |
+| `user-message` | What was asked |
+| `part-start`, `part-delta`, `part-end` | A text, piece by piece. `kind` in `part-start` is `'text'` or `'reasoning'`. |
+| `tool-input-delta` | A piece of a tool's input, before the call |
+| `tool-call` | The agent wants to use a tool: `callId`, `name`, `input` |
+| `tool-update` | How the call goes: `pending`, `in_progress`, `completed`, `failed`, `cancelled` or `denied` |
+| `request`, `request-resolved` | A [question](/ai/docs/agent-permissions/#ask-a-person), and its answer |
+| `agent-start`, `agent-update` | The agent started another agent, and how that one is doing |
+| `config` | Settings you can change, such as the model |
+| `usage` | Token counts |
+| `state` | `idle`, `running`, `awaiting`, `closed` or `error` |
+| `error` | Something failed. With `recoverable: true`, the session goes on. |
+| `ext` | Something only this agent has |
+
+An event that belongs to a sub-agent has a `parentCallId`. Skip those if you only want the agent's own words.
+
+## Make messages from it
+
+For a page, you want messages, not events. A transcript collects them:
+
+```ts
+import { createTranscript, reduceAgentEvent, toUIMessages } from '@sigx/ai-agent';
+
+const transcript = createTranscript(session.id);
+
+for await (const event of session.subscribe({ epoch: 0, seq: 0 })) {
+    reduceAgentEvent(transcript, event);
+    render(toUIMessages(transcript));
+}
+```
+
+`toUIMessages` gives the same messages as [`useChat`](/ai/docs/chat/#show-a-message), so a component for a chat can show an agent too.
+
+The transcript itself has more: `state`, `requests` that wait for an answer, `usage`, `config`, `agents`, and the last `error`. It is plain JSON. The same events always give the same transcript.
+
+If a chat page is all you need, send one turn to `useChat`:
+
+```ts
+import { toChatStream } from '@sigx/ai-agent';
+
+yield* toChatStream(session.prompt(text));
+```
+
+It shows the answer and the tool calls. Questions can't be answered through it, so use it with a policy that decides everything.
+
+## Input that is still being written
+
+Some agents send a tool's input while the model writes it. In the transcript, the tool part then has the status `streaming`, the text so far in `inputText`, and in `input` what can already be read of it. When the call comes, the same part gets the finished input.
+
+Don't wait for it: a call can also arrive whole. A part that is still `streaming` when the turn ends was never called.
+
+## Count tokens
+
+`usage` has `inputTokens` and `outputTokens`. An agent that knows more uses these names:
+
+| | |
+|---|---|
+| `reasoningTokens` | How many of the `outputTokens` were reasoning. Don't add them. |
+| `cacheReadInputTokens`, `cacheCreationInputTokens` | Read from and written to the prompt cache |
+| `totalTokens` | The agent's own total |
+
+A `usage` event with `scope: 'turn'` adds to the count, and one with `scope: 'session'` replaces it. The transcript does that for you.
+
+## Next steps
+
+- [Permissions](/ai/docs/agent-permissions/)
+- [Capabilities](/ai/docs/agent-capabilities/): which agent sends what

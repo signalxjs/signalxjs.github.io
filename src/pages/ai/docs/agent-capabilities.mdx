@@ -1,0 +1,74 @@
+---
+title: Capabilities
+description: "What each agent can do: resume, stop, take images, return typed results, and how to check it in your code"
+layout: docs
+category: Agents
+order: 240
+---
+
+# Capabilities
+
+<p class="lede">Agents differ. One can continue yesterday's session, another can't. Each says what it can do in `agent.capabilities`, so your code can ask.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+```ts
+if (agent.capabilities.structuredOutput) {
+    const { output } = await session.prompt('Rate this text.', { output: { schema: Rating } }).result;
+}
+```
+
+Check a capability, never `agent.id`. Then your code also works with an agent you add later.
+
+## Who can do what
+
+| | Your own model | Claude Code | Codex | Copilot | ACP |
+|---|---|---|---|---|---|
+| `resume` | `'portable'` | `'local'` | `'local'` | `'local'` | depends |
+| `fork` | yes | yes | yes | no | depends |
+| `listSessions` | no | yes | yes | yes | depends |
+| `cancel` | yes | yes | yes | yes | yes |
+| `steer` | yes | no | yes | no | no |
+| `config` | yes | yes | yes | yes | yes |
+| `structuredOutput` | yes | yes | yes | no | no |
+| `promptParts` | text, images, files | text, images | text, images | text | depends |
+| `tools` | `'native'` | `'mcp'` | `'native'` | `'native'` | depends |
+| `permissions` | `'every-call'` | `'harness-filtered'` | `'harness-filtered'` | `'harness-filtered'` | `'harness-filtered'` |
+| `streamingToolInput` | yes | yes | no | no | no |
+| `importTranscript` | yes | no | no | no | no |
+| `subagents` | `'control'` | `'control'` | `'control'` | `'observe'` | `'none'` |
+| `defineAgents` | yes | yes | no | yes | no |
+
+"Your own model" is `modelAgent`. This is version 0.2.3. For an ACP agent, "depends" means that the program tells us when it starts. Until then, its capabilities show the least.
+
+## What they mean
+
+| | |
+|---|---|
+| `resume` | Continue a session later. `'portable'`: on any machine. `'local'`: only on the machine it ran on. |
+| `fork` | Continue as a new session and leave the old one as it is |
+| `listSessions` | `agent.listSessions()` lists earlier sessions |
+| `cancel` | `session.cancel()` stops the turn |
+| `steer` | A prompt during a turn joins that turn. Without it, the prompt fails with `SessionBusyError`. |
+| `config` | `session.configure()` changes settings such as the model |
+| `structuredOutput` | The result can have a shape you decide |
+| `promptParts` | What a prompt may contain |
+| `tools` | How your own tools reach the agent. `'none'`: it can't use them. |
+| `permissions` | `'every-call'`: your policy decides about each tool call. `'harness-filtered'`: the program [runs some without asking](/ai/docs/agent-permissions/#what-a-policy-doesnt-see). |
+| `streamingToolInput` | You can see a tool's input [while it is written](/ai/docs/agent-events/#input-that-is-still-being-written) |
+| `importTranscript` | A session can start from an existing conversation |
+| `subagents` | `'observe'`: you see the agents it starts. `'control'`: you can also stop them and answer their questions. |
+| `defineAgents` | You can define agents that it may start |
+
+## Continue later
+
+Save `session.ref` and give it back:
+
+```ts
+await save(JSON.stringify(session.ref));
+
+// later
+const session = await agent.session({ resume: JSON.parse(await load()) });
+```
+
+For `modelAgent`, the ref holds the whole conversation and what was allowed for the session, unless you give it a `store`. Keep it on your server: someone who can change it can allow tools for themselves.

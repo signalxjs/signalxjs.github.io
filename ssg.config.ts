@@ -175,7 +175,7 @@ export default defineSSGConfig({
         'ai-docs': {
             path: '/ai/docs',
             showDrafts: 'dev',
-            sectionOrder: ['Getting Started', 'Guides', 'Reference'],
+            sectionOrder: ['Getting Started', 'Guides', 'Agents', 'Agent adapters', 'Reference'],
         },
         'richtext-docs': {
             path: '/richtext/docs',
