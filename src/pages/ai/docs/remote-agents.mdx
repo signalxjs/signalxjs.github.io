@@ -22,7 +22,7 @@ Each session has an owner. `sessionOf` is the only way to get one, and it checks
 
 ```ts
 // src/agent/sessions.ts
-import { allowReadOnly, denyTools, firstMatch, modelAgent } from '@sigx/ai-agent';
+import { allowReadOnly, denyTools, firstMatch, memoryEventLog, modelAgent } from '@sigx/ai-agent';
 import { serveSession, type ServedSession } from '@sigx/ai-agent/wire';
 import { model, tools } from './tools';
 
@@ -36,6 +36,7 @@ export async function openSession(owner: string): Promise<string> {
     const served = serveSession(session, {
         agentId: agent.id,
         capabilities: agent.capabilities,
+        eventLog: memoryEventLog(),
         authorize: (command) => command.type !== 'configure',
     });
     open.set(session.id, { owner, served });
@@ -116,7 +117,11 @@ Get an id from `startAgent()`, call `joinAgent(id)`, and pass the session to [`u
 
 With the same id, a second tab or another device joins the session. A question that one of them answers disappears in both.
 
-For now, someone who joins after more than 2,000 events [misses the beginning](https://github.com/signalxjs/ai/issues/227), without an error.
+### Joining late
+
+A session keeps its last 2,000 events. The `eventLog` in the example keeps all of them, so someone who joins later sees everything. `memoryEventLog()` holds them in memory until the session is gone. To keep them longer, write your own `EventLogStore` for your database.
+
+Without a log, or with one that was added later, the beginning can be missing. Then `view.truncated` is `true`, and `session.onGap(listener)` tells you. The page shows what is left.
 
 ## What a visitor can do
 

@@ -8,15 +8,15 @@ order: 330
 
 # GitHub Copilot
 
-<p class="lede">`copilotCli()` runs GitHub Copilot CLI as an agent, through GitHub's Copilot SDK.</p>
+<p class="lede">`copilotCli()` runs GitHub Copilot CLI as an agent, through the Copilot SDK.</p>
 
 > **Early version.** The agent packages are at 0.x. A new minor version can change the API. The adapter is tested against a scripted stand-in, not the real program.
 
 ```bash
-pnpm add @sigx/ai @sigx/ai-agent @sigx/ai-agent-copilot-cli @sigx/ai-agent-node @github/copilot-sdk@1
+pnpm add @sigx/ai @sigx/ai-agent @sigx/ai-agent-copilot-cli @sigx/ai-agent-node @microsoft/copilot-sdk
 ```
 
-The adapter needs version 1 of the SDK for now, 1.0.13 or later. npm warns that it is deprecated; that is known. The SDK brings the program along, for Linux, macOS and Windows. To sign in, run `copilot login`, set `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, or pass `gitHubToken`.
+The adapter needs version 2 of the SDK. If you still have `@github/copilot-sdk`, remove it. The SDK brings the program along, for Linux, macOS and Windows. To sign in, run `copilot login`, set `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, or pass `gitHubToken`.
 
 ```ts
 import { allowReadOnly, firstMatch } from '@sigx/ai-agent';
@@ -61,9 +61,9 @@ For a session:
 | `agents` | [Sub-agents](/ai/docs/sub-agents/#define-them-for-a-session) that it may start |
 | `availableTools`, `excludedTools` | Which of its tools it has |
 | `mcpServers` | MCP servers it should use |
-| `provider` | Your own model and key. Then it needs no GitHub sign-in. |
+| `provider` | Your own model and key. Then set `model` too. It needs no GitHub sign-in. |
 
-For `copilotCli()`: `env`, `gitHubToken`, `useLoggedInUser`, `cliPath` for your own copy of the program, `baseDirectory` for its settings and sessions, `models` and `logLevel`.
+For `copilotCli()`: `env`, `gitHubToken`, `useLoggedInUser`, `cliPath` for your own copy of the program, `baseDirectory` for its settings and sessions, `models` and `logLevel`. With `client`, you pass your own SDK client. Create it with `mode: 'coding-agent'` and `RuntimeConnection.forSpawnedStdio()`, or Copilot runs inside your process, where a crash ends your app.
 
 ## Good to know
 

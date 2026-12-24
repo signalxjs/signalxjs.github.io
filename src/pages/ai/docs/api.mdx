@@ -188,8 +188,9 @@ interface AgentTurn extends AsyncIterable<AgentEvent> {
 | `createTranscript`, `reduceAgentEvent`, `toUIMessages`, `fromUIMessages`, `toChatStream` | [Events](/ai/docs/agent-events/#make-messages-from-it) |
 | `agentTool(agent, options)` | [An agent as a tool](/ai/docs/sub-agents/#turn-any-agent-into-a-tool) |
 | `agentTree`, `agentMessages`, `agentsUsage`, `childAgents`, `spawnedAgent`, `callerAgent`, `walkAgents` | [Sub-agents](/ai/docs/sub-agents/#what-they-did) in a transcript |
-| `memoryTranscriptStore()`, `memoryEventLog()` | Stores in memory, for tests |
+| `memoryTranscriptStore()`, `memoryEventLog()` | Stores in memory. They are empty after a restart. |
 | `AgentError` | Has a `code`: `auth_required`, `rate_limited`, `context_exceeded`, `process_exited`, `provider_error` or `protocol_error` |
+| `ReplayGapError` | An `AgentError`: the events you asked for are gone. `oldest` is where you can [still start](/ai/docs/agent-events/#follow-the-whole-session). |
 | `SessionBusyError` | A prompt during a turn, for an agent without `steer` |
 
 ### `@sigx/ai-agent/coding`
@@ -233,7 +234,7 @@ function connectSession(
 ): Promise<AgentSessionClient>
 ```
 
-An `AgentSessionClient` is an `AgentSession` with `status`, `connected`, `capabilities`, `onStatusChange(listener)`, `reconnect()` and `disconnect()`. `RemoteCommandError` has `command` and `remote`.
+An `AgentSessionClient` is an `AgentSession` with `status`, `connected`, `capabilities`, `onStatusChange(listener)`, `onGap(listener)`, `reconnect()` and `disconnect()`. `RemoteCommandError` has `command` and `remote`.
 
 See [Remote agents](/ai/docs/remote-agents/).
 
