@@ -115,9 +115,9 @@ const FEATURES: Record<string, LandingFeature[]> = {
         { icon: 'book', title: 'Zero config', body: 'One plugin enables TSX, islands and dev ergonomics.' },
     ],
     devtools: [
-        { icon: 'sparkle', title: 'Reactive graph', body: 'Trace which signals drive which effects and components.' },
-        { icon: 'bolt', title: 'Time travel', body: 'Step through effect runs and state transitions.' },
-        { icon: 'layers', title: 'Component inspector', body: 'Inspect props, signals and emitted events live.' },
+        { icon: 'sparkle', title: 'Signals and effects', body: 'See each component’s signals, their values and how often they change.' },
+        { icon: 'bolt', title: 'Activity', body: 'Follow store actions, state changes and route changes as they happen.' },
+        { icon: 'layers', title: 'Component inspector', body: 'Browse the component tree and look into props.' },
     ],
 };
 

@@ -449,7 +449,7 @@ export default defineSSGConfig({
             { title: 'CLI', collections: ['cli-docs'] },
             { title: 'Terminal UIs', collections: ['terminal-docs'] },
             { title: 'Terminal Packages', links: moduleLlmsLinks('terminal') },
-            // Gated the same way: `@sigx/devtools` is unpublished and its pages are drafts.
+            // Gated the same way.
             ...(DEVTOOLS_RELEASED ? [{ title: 'DevTools', collections: ['devtools-docs'] }] : []),
             { title: 'Monaco Editor', collections: ['monaco-docs'] },
             { title: 'Lynx (native iOS & Android)', collections: ['lynx-docs'] },
