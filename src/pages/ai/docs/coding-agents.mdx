@@ -50,6 +50,8 @@ What each can do is in [Capabilities](/ai/docs/agent-capabilities/).
 
 ## Limit what it does
 
+**Use version 0.2.4 or later of `@sigx/ai-agent` and the adapters, all updated together.** In earlier versions, a policy could miss files outside the folder, and an answer for the whole session could allow more than was asked. See [the advisory](https://github.com/signalxjs/ai/security/advisories/GHSA-r283-r8qv-7rw7).
+
 Three policies know about files:
 
 | | |
@@ -61,8 +63,9 @@ Three policies know about files:
 **They are rules, not walls:**
 
 - The program decides what it asks about. See [what a policy doesn't see](/ai/docs/agent-permissions/#what-a-policy-doesnt-see), and the same section on the page of each agent.
-- `denyOutside` only sees paths that the agent names in the request. Not every agent does, so ask a person about edits, and use a sandbox.
-- It doesn't look inside commands. Allowing `execute` allows everything a command can do.
+- `denyOutside` only sees paths that the agent names in the request. If one of its tools for files names none, a person is asked, and with `interactive: false` the answer is no.
+- It compares text. A link in the folder that leads somewhere else counts as inside.
+- No policy looks inside commands. Allowing `execute` allows everything a command can do.
 
 For work without a person, run the agent in a container or on a machine with nothing on it that it may not see.
 

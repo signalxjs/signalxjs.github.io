@@ -1,0 +1,210 @@
+---
+title: Write an adapter
+description: "Connect another agent to @sigx/ai-agent: a complete small adapter, the tests every adapter should pass, and helpers for programs"
+layout: docs
+category: Agent adapters
+order: 350
+---
+
+# Write an adapter
+
+<p class="lede">An adapter makes another program or service look like an agent. Then pages, policies and tests work with it as they are.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+First check if you need one. A program that speaks the Agent Client Protocol works with [`acp()`](/ai/docs/acp/). For a model, write a [provider](/ai/docs/providers/) and use [`modelAgent`](/ai/docs/model-agent/).
+
+## A complete adapter
+
+This one is for a service that answers in pieces. `askService` stands for your own call:
+
+```ts
+// my-agent.ts
+import {
+    capabilities, createEventLog, createSessionCore, partsText, toPromptParts,
+    type Agent, type AgentSession,
+} from '@sigx/ai-agent';
+import { askService } from './service';
+
+const CAPABILITIES = capabilities({ cancel: true });
+
+export function myAgent(): Agent {
+    const sessions = new Set<AgentSession>();
+    return {
+        id: 'my-agent',
+        capabilities: CAPABILITIES,
+
+        async session(options = {}) {
+            const id = crypto.randomUUID();
+            const core = createSessionCore({
+                id,
+                log: createEventLog({ sessionId: id }),
+                policy: options.policy,
+                interactive: options.interactive,
+                requestTimeoutMs: options.requestTimeoutMs,
+                signal: options.signal,
+                promptParts: CAPABILITIES.promptParts,
+            });
+
+            const session: AgentSession = {
+                id,
+                ref: { agent: 'my-agent', v: 1, id },
+                prompt: (input, promptOptions) => core.startTurn(input, promptOptions, async (turn) => {
+                    const parts = toPromptParts(input);
+                    const messageId = `answer:${turn.turnId}`;
+                    const partId = `${messageId}:0`;
+                    let outputTokens = 0;
+
+                    turn.emit({ type: 'user-message', messageId: `question:${turn.turnId}`, parts });
+                    turn.emit({ type: 'part-start', messageId, partId, kind: 'text' });
+                    for await (const piece of askService(partsText(parts), turn.signal)) {
+                        outputTokens += piece.tokens;
+                        turn.emit({ type: 'part-delta', partId, delta: piece.text });
+                    }
+                    turn.emit({ type: 'part-end', partId });
+
+                    const usage = { outputTokens, totalTokens: outputTokens };
+                    turn.emit({ type: 'usage', scope: 'turn', usage });
+                    turn.end({ stopReason: 'end_turn', usage });
+                }),
+                respond: (requestId, decision) => core.respond(requestId, decision),
+                cancel: (target) => core.cancel(target),
+                subscribe: (from) => core.subscribe(from),
+                async close() {
+                    sessions.delete(session);
+                    await core.close();
+                },
+            };
+            sessions.add(session);
+            return session;
+        },
+
+        async dispose() {
+            await Promise.all([...sessions].map((session) => session.close()));
+        },
+    };
+}
+```
+
+`createSessionCore` does most of the work: it numbers the events, keeps them for others who join, allows one turn at a time, handles `cancel`, and ends the turn if your code throws.
+
+What is left to you:
+
+- **Send events** with `turn.emit`, in this order: the user's message, then parts and tool calls, then `turn.end`.
+- **Pass on `turn.signal`**, so that `cancel()` stops the service too.
+- **Say only what is true** in the capabilities. Here that is `cancel` and nothing else. What you leave out counts as "can't".
+
+## Ask before a tool runs
+
+If the agent wants to use a tool, ask the session. The function you give to `startTurn` gets a second argument for that:
+
+```ts
+core.startTurn(input, options, async (turn, context) => {
+    // …
+    turn.emit({ type: 'tool-call', callId, messageId, name: 'restart', input: { service } });
+
+    const { decision } = await context.resolve({
+        kind: 'permission',
+        callId,
+        toolName: 'restart',
+        input: { service },
+        source: 'native',
+        permissionKey: `restart:${service}`,
+    });
+    const allowed = decision.type === 'permission' && decision.outcome === 'allow';
+
+    turn.emit({ type: 'tool-update', callId, status: allowed ? 'in_progress' : 'denied' });
+    // …
+});
+```
+
+- **Put everything in `input` that changes what a yes means**, above all every file. A policy decides on what it sees there.
+- **`permissionKey` is what "yes, for the session" covers.** Make it narrow: the command with its arguments, not only its name.
+- If the agent runs some tools without asking you, say `permissions: 'harness-filtered'`.
+
+## Test it
+
+`agentConformance` plays 26 situations against your adapter and checks what comes back:
+
+```ts
+import { describe, it } from 'vitest';
+import { agentConformance } from '@sigx/ai-agent/testing';
+import { myAgent } from './my-agent';
+
+describe('my agent', () => {
+    const cases = agentConformance(() => myAgent(), {
+        capabilities: myAgent().capabilities,
+        skip: ({ name }) => {
+            if (name === 'tool-error' || name === 'slow-tool') return 'it has no tools';
+            if (name === 'input-request') return 'it asks no questions';
+            return undefined;
+        },
+    });
+
+    for (const c of cases) it.skipIf(!!c.skip)(c.name, c.run);
+});
+```
+
+It calls your function with the `scenario`, and your agent has to do what its `description` says. For a real program, let a stand-in play that part, or a [recording](/ai/docs/agent-testing/#keep-a-real-run).
+
+What your capabilities don't cover is skipped, and `c.skip` says why. Use `skip` for the rest, as above. **Skipped isn't passed:** nobody has tested it.
+
+| Situations | Need |
+|---|---|
+| `text`, `model-error`, `busy-session`, `late-join`, `prompt-after-close`, `respond-unknown`, `usage`, `tool-error`, `input-request` | Nothing |
+| `slow-tool` | `cancel` |
+| `tool-permission`, `headless-deny`, `session-grant`, `request-timeout` | `permissions: 'every-call'` |
+| `structured-output`, `support-agent` | `structuredOutput` |
+| `resume`, `portable-resume`, `fork`, `list-sessions` | `resume`, `fork`, `listSessions` |
+| `configure`, `streaming-tool-input`, `steer` | The capability with that meaning |
+| `delegate-tree`, `delegate-cancel`, `delegate-request` | `subagents` |
+
+Adapters that run a program say `harness-filtered`, so **the four permission situations are skipped for them**. Write your own tests for those.
+
+## If it is a program
+
+`@sigx/ai-agent-node` starts it, and `@sigx/ai-agent/harness` talks to it:
+
+```ts
+import { createJsonRpcPeer } from '@sigx/ai-agent/harness';
+import { resolveExecutable, spawnAgentProcess } from '@sigx/ai-agent-node';
+
+const program = await resolveExecutable('my-program');
+const running = spawnAgentProcess({
+    ...program,
+    args: [...program.args, '--server'],
+    cwd,
+    env: { ...program.env, MY_KEY: key },
+});
+
+const peer = createJsonRpcPeer({ readable: running.readable, writable: running.writable });
+peer.onRequest('may-i', (question) => decide(question));
+const answer = await peer.request('hello', { version: 1 });
+
+await running.kill();
+```
+
+| From `@sigx/ai-agent-node` | |
+|---|---|
+| `resolveExecutable(name)` | Finds the program, on Windows too |
+| `spawnAgentProcess(options)` | Starts it without a shell. It gets only [the usual variables](/ai/docs/coding-agents/#environment-variables) and your `env`. `kill()` ends it with everything it started. |
+| `buildChildEnv(options)` | Only the variables, if something else starts the program |
+| `listenMcp(handler)` | Serves your tools on this machine only, behind a token |
+
+| From `@sigx/ai-agent/harness` | |
+|---|---|
+| `createJsonRpcPeer(options)` | Speaks JSON-RPC, in both directions. `requireVersion: false` is for programs that leave out `jsonrpc: '2.0'`. |
+| `createMcpToolHandler(tools, options)` | Offers `defineTool` tools as an MCP server. Set `auth`, or everyone who reaches it can use them. |
+| `webSocketStreams(socket)` | The same over a WebSocket |
+| `ndjsonDecoder()`, `ndjsonEncoder()` | One JSON value per line |
+
+`onRequest` handles what the program asks you. If it asks for permission, answer with `context.resolve` as above.
+
+## More that the core can do
+
+- **Prompts during a turn:** set `steer: true` in the core and the capabilities, and take the text with `context.onSteer(parts => …)`.
+- **Sub-agents:** send `agent-start` and `agent-update`, and give their events a `parentCallId`. With `core.attach({ respond, cancel })`, questions and `cancel({ agentId })` reach them.
+- **Settings:** send a `config` event with **all** settings each time, not only the changed one.
+- **Sign-in:** never ask for a key. Throw `new AgentError('auth_required', …)` and say how to sign in.
+
+The adapters in the [repository](https://github.com/signalxjs/ai/tree/main/packages) are the best examples.
