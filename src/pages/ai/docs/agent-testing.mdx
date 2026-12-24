@@ -1,0 +1,98 @@
+---
+title: Test with agents
+description: "mockAgent plays a script, so tests of your app need no key; recordAgent keeps a real run to play it again"
+layout: docs
+category: Agents
+order: 290
+---
+
+# Test with agents
+
+<p class="lede">`mockAgent` is an agent that follows a script. Use it to test your code around an agent: the page, the policy, the answers to questions. It needs no key and always does the same.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+```ts
+import { expect, it } from 'vitest';
+import { allowTools } from '@sigx/ai-agent';
+import { mockAgent } from '@sigx/ai-agent/testing';
+
+it('asks before it restarts something', async () => {
+    const agent = mockAgent({
+        script: [[
+            { tool: { name: 'restart', input: { service: 'shop' }, output: 'ok' } },
+            { text: 'Restarted.' },
+        ]],
+    });
+    const session = await agent.session({ policy: allowTools(['list']) });
+
+    const asked: string[] = [];
+    const turn = session.prompt('Restart the shop.');
+    for await (const event of turn) {
+        if (event.type !== 'request') continue;
+        asked.push(event.toolName ?? '');
+        await session.respond(event.requestId, { type: 'permission', outcome: 'allow', scope: 'once' });
+    }
+
+    expect(asked).toEqual(['restart']);
+    expect((await turn.result).stopReason).toBe('end_turn');
+});
+```
+
+`script` has one list of steps per turn. A turn after the last one answers with one line of text.
+
+To test a page, open a session with a `mockAgent` and give it to [your component](/ai/docs/agent-ui/). To test your own tools with a scripted **model**, use [`modelAgent`](/ai/docs/model-agent/) with [`mockModel`](/ai/docs/testing/).
+
+## Steps
+
+| Step | |
+|---|---|
+| `{ text, reasoning?, delayMs? }` | Writes text, word by word |
+| `{ tool: { name, input?, output?, status?, error? } }` | Calls a tool. Your policy is asked, but **nothing runs**: the result is `output`. |
+| `{ agent: { name, steps, output? } }` | Starts a sub-agent with steps of its own |
+| `{ request: { kind: 'input', message?, options?, schema? } }` | Asks a question |
+| `{ output }` | The typed result |
+| `{ usage, costUsd? }` | Token counts |
+| `{ config }` | Settings you can choose from |
+| `{ error: { code, message, recoverable? } }` | Reports an error |
+| `{ stop }` | Ends the turn with this `stopReason` |
+| `{ ext: { ns, name, data } }` | An event of its own, such as a [change to a file](/ai/docs/coding-agents/#see-what-it-changed) |
+
+To decide from the prompt, use `respond` instead of `script`. It gets the prompt and returns the steps. `steer` does the same for a prompt during a turn.
+
+The mock can do nearly everything. To see what your code does with an agent that can't, take [capabilities](/ai/docs/agent-capabilities/) away:
+
+```ts
+const agent = mockAgent({ capabilities: { steer: false, cancel: false } });
+```
+
+## Keep a real run
+
+A run with a real agent costs money and is different each time. Record it once, and play it again in your tests:
+
+```ts
+import { recordAgent, serializeFixture } from '@sigx/ai-agent/testing';
+import { writeFile } from 'node:fs/promises';
+
+const recorder = recordAgent(agent);
+const session = await recorder.session({ policy });
+await session.prompt('Review the last commit.').result;
+await session.close();
+
+await writeFile('test/review.json', serializeFixture(recorder.fixture));
+```
+
+```ts
+import { replayAgent } from '@sigx/ai-agent/testing';
+import { readFile } from 'node:fs/promises';
+
+const agent = replayAgent(JSON.parse(await readFile('test/review.json', 'utf8')));
+```
+
+The recorded agent gives the same events, as long as your code does the same as then: the same session options, prompts and answers. Something else fails with a `ReplayMismatchError` that shows both.
+
+**Look at the file before you commit it.** It has everything the agent read and wrote, also a key that was in a file.
+
+## Next steps
+
+- [Write an adapter](/ai/docs/writing-an-adapter/): for an agent that has none
