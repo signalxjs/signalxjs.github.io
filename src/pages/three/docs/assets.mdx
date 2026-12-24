@@ -1,0 +1,128 @@
+---
+title: Models and textures
+description: "Load glTF models, textures and sounds into a three.js scene, play a model's animations, and share or clear what was loaded"
+layout: docs
+category: Guides
+order: 60
+---
+
+# Models and textures
+
+<p class="lede">`useGLTF`, `useTexture` and `useAudio` load a file and tell you when it is there. A file is loaded once, however many components use it.</p>
+
+## A model
+
+```tsx
+import { component } from 'sigx';
+import { useGLTF } from '@sigx/three';
+
+export const Ship = component(() => {
+    const ship = useGLTF('/ship.glb');
+    return () => {
+        if (ship.error) return null;
+        if (!ship.value) return <mesh><boxGeometry /><meshBasicMaterial wireframe /></mesh>;
+        return <primitive object={ship.value.scene} scale={0.5} />;
+    };
+});
+```
+
+The result has `value`, `loading`, `error` and `state` (`'pending'`, `'ready'` or `'error'`). Read them in the render function. `reload()` loads the file again.
+
+- **Two copies:** an object can be in the scene only once. Give each place its own `value.scene.clone()`, made once when the model is there. A model with a skeleton needs `clone` from `three/addons/utils/SkeletonUtils.js`.
+- **Compressed models:** `useGLTF(url, { draco: true })` reads Draco files. The decoder comes from Google's server; pass a path instead of `true` to host it yourself.
+- **Load early:** `useGLTF.preload('/ship.glb')`, for example when the pointer is over a link.
+
+## Its animations
+
+```tsx
+import { component, signal } from 'sigx';
+import { objectRef, useAnimations, useFrame, useGLTF } from '@sigx/three';
+import type { Object3D } from 'three';
+
+export const running = signal(false);
+
+export const Robot = component(() => {
+    const robot = useGLTF('/robot.glb');
+    const model = objectRef<Object3D>();
+    const animations = useAnimations(() => robot.value?.animations ?? [], model);
+    useFrame(() => {
+        animations.play(running.value ? 'Run' : 'Idle', { fade: 0.2 });
+    });
+    return () => (robot.value ? <primitive ref={model} object={robot.value.scene} /> : null);
+});
+```
+
+`play()` starts a clip by its name, and `fade` blends it with the last one, in seconds. Calling it again for the clip that plays already does nothing, so it can run on every frame. Put the ref on the model itself: the clips are read when the object is first there.
+
+## Textures
+
+```tsx
+import { component } from 'sigx';
+import { useTexture } from '@sigx/three';
+import { NoColorSpace } from 'three';
+
+export const Brick = component(() => {
+    const color = useTexture('/brick-color.jpg');
+    const data = useTexture({ normal: '/brick-normal.jpg', rough: '/brick-rough.jpg' }, { colorSpace: NoColorSpace });
+    return () => (
+        <mesh>
+            <boxGeometry />
+            {color.value && data.value
+                ? <meshStandardMaterial map={color.value} normalMap={data.value.normal} roughnessMap={data.value.rough} />
+                : <meshStandardMaterial color="#a55" />}
+        </mesh>
+    );
+});
+```
+
+Colors need the sRGB color space, which is the default. Textures that hold data, such as normals and roughness, need `NoColorSpace`.
+
+## Sound
+
+```tsx
+import { component } from 'sigx';
+import { useAudio } from '@sigx/three';
+
+export const Bell = component(() => {
+    const bell = useAudio('/bell.mp3', { volume: 0.5 });
+    return () => (
+        <mesh onClick={() => bell.play()}>
+            <sphereGeometry />
+            <meshStandardMaterial color="gold" />
+        </mesh>
+    );
+});
+```
+
+Browsers allow sound only after the visitor has clicked or pressed a key. With `positional: true` the sound comes from a place in the scene: mount `bell.audio` with `<primitive>` inside the object that makes it.
+
+## Any other loader
+
+```tsx
+import { component } from 'sigx';
+import { useLoader } from '@sigx/three';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+export const Part = component<{ url: string }>(({ props }) => {
+    const geometry = useLoader(STLLoader, () => props.url);
+    return () => (geometry.value
+        ? <mesh geometry={geometry.value}><meshStandardMaterial /></mesh>
+        : null);
+});
+```
+
+A function as the address loads again when it changes. The old value is gone until the new one is there.
+
+## Memory
+
+Loaded files stay in memory, so they are there at once the next time. When a level or a page is over, free them:
+
+```ts
+import { clearLoaderCache } from '@sigx/three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+clearLoaderCache(GLTFLoader, '/ship.glb'); // one file
+clearLoaderCache(); // everything
+```
+
+Do it after the components that show them are gone.

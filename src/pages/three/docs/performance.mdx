@@ -1,0 +1,65 @@
+---
+title: Many objects
+description: "Keep a three.js scene fast: draw thousands of copies with useInstances, choose the right way to update, and measure"
+layout: docs
+category: Guides
+order: 80
+---
+
+# Many objects
+
+<p class="lede">Each mesh is one instruction to the graphics card, and thousands of them are slow. If the objects look the same, draw them all with one.</p>
+
+## Copies of one object
+
+```tsx
+import { component } from 'sigx';
+import { useFrame, useInstances } from '@sigx/three';
+import { BoxGeometry, MeshStandardMaterial } from 'three';
+
+const COUNT = 2000;
+const geometry = new BoxGeometry(0.1, 0.1, 0.1);
+const material = new MeshStandardMaterial({ color: 'orange' });
+
+export const Snow = component(() => {
+    const flakes = useInstances(COUNT);
+    for (let i = 0; i < COUNT; i++) {
+        flakes.setPosition(i, Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * -5);
+    }
+    useFrame((_, delta) => {
+        const { position } = flakes;
+        for (let i = 0; i < COUNT; i++) {
+            const y = i * 3 + 1;
+            position[y] -= delta;
+            if (position[y] < -5) position[y] = 5;
+        }
+        flakes.commit();
+    });
+    return () => <instancedMesh ref={flakes.ref} args={[geometry, material, COUNT]} frustumCulled={false} />;
+});
+```
+
+- `position`, `quaternion` and `scale` are flat arrays: x, y and z of the first copy, then of the second. `setPosition(i, x, y, z)` and its siblings write one copy.
+- **Nothing shows until `commit()`**, which hands the arrays to three.js. Call it in `useFrame`, or in `onMounted` if the copies never move. Before the mesh is mounted it does nothing.
+- `useInstances(COUNT, { color: true })` adds a color for each copy, with `setColor(i, r, g, b)` from 0 to 1.
+- `frustumCulled={false}`: three.js decides from where the copies were first whether to draw them. Turn that off if they move far.
+
+In a scene with `frameloop="demand"`, call `useThree().invalidate()` after `commit()`.
+
+## Which update is cheap
+
+| Way | Costs | Use it for |
+|---|---|---|
+| Change the object in `useFrame` | Almost nothing | What moves on every frame |
+| A signal as a prop | A little for each value that changed | A few objects, now and then |
+| A new render | A little for each element in the component, changed or not | Adding and removing |
+
+Measured by the package's own benchmark, with 10,000 meshes and one frame: changing all of them in `useFrame` took 0.15 ms, 100 signals 0.21 ms, a new render of all 16 ms, and all 10,000 as signals 34 ms. At 60 frames a second, a frame has 16 ms for everything.
+
+## More rules
+
+- Create geometries, materials and vectors once, outside `useFrame`. New ones on every frame make the browser stop to clean up.
+- Keep `args` the same. A new array with the same values is fine; new values build the object again.
+- Shadows draw the scene once more for each light.
+- `dpr={1}` or `dpr={[1, 1.5]}` draws fewer pixels on a sharp screen. That often helps most on a phone.
+- Read `useThree().gl` in the console: `gl.info.render.calls` is the number of draw calls.

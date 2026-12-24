@@ -1,0 +1,145 @@
+---
+title: Clicks and hover
+description: "Pointer events on three.js objects: which exist, how they bubble, dragging, and clicks that hit nothing"
+layout: docs
+category: Guides
+order: 50
+---
+
+# Clicks and hover
+
+<p class="lede">Objects in the scene take `onClick`, `onPointerEnter` and other pointer events, like HTML elements.</p>
+
+```tsx
+import { component, signal } from 'sigx';
+
+export const Button3D = component<{ onPress?: () => void }>(({ props }) => {
+    const hover = signal(false);
+    return () => (
+        <mesh
+            scale={hover.value ? 1.1 : 1}
+            onClick={(event) => {
+                if (event.delta < 5) props.onPress?.();
+            }}
+            onPointerEnter={() => { hover.value = true; }}
+            onPointerLeave={() => { hover.value = false; }}
+        >
+            <boxGeometry args={[2, 0.6, 0.2]} />
+            <meshStandardMaterial color={hover.value ? 'gold' : 'orange'} />
+        </mesh>
+    );
+});
+```
+
+The events are `onClick`, `onDoubleClick`, `onContextMenu`, `onPointerDown`, `onPointerUp`, `onPointerMove`, `onPointerOver`, `onPointerOut`, `onPointerEnter`, `onPointerLeave`, `onPointerCancel` and `onWheel`.
+
+{/* three 0.1.1: remove this section, three#42 is fixed there. */}
+
+## On a page that scrolls
+
+Version 0.1.0 has a [bug](https://github.com/signalxjs/three/issues/42): after the page has scrolled, clicks and hover miss their object. It doesn't concern a scene that fills the window. Elsewhere, put this component into the scene until it is fixed:
+
+```tsx
+// src/ScrollFix.tsx
+import { component, onMounted, onUnmounted } from 'sigx';
+import { useThree } from '@sigx/three';
+
+export const ScrollFix = component(() => {
+    const { canvas, size } = useThree();
+    const measure = () => {
+        const rect = canvas!.getBoundingClientRect();
+        size.top = rect.top;
+        size.left = rect.left;
+    };
+    onMounted(() => {
+        window.addEventListener('pointermove', measure, true);
+        window.addEventListener('pointerdown', measure, true);
+    });
+    onUnmounted(() => {
+        window.removeEventListener('pointermove', measure, true);
+        window.removeEventListener('pointerdown', measure, true);
+    });
+    return () => null;
+});
+```
+
+{/* three 0.1.1: end */}
+
+## What the event holds
+
+| Field | What it is |
+|---|---|
+| `object` | The object that was hit. |
+| `eventObject` | The object your handler is on. |
+| `point`, `distance` | Where it was hit, in the scene, and how far from the camera. |
+| `instanceId` | Which instance, on an `<instancedMesh>`. |
+| `delta` | Pixels the pointer moved since it was pressed. More than a few means it was a drag, not a click. |
+| `nativeEvent` | The browser's event. |
+
+## Which object gets it
+
+- **It bubbles.** A `<group onClick>` hears clicks on everything inside.
+- **It goes through.** An object behind the first one gets the event too. `event.stopPropagation()` keeps it from the parents and from the objects behind.
+- **Only objects with a handler are tested**, so an object without one doesn't block the ones behind it. Give a wall an empty `onClick` that stops the event if it should.
+- **`raycast={null}`** takes an object out completely.
+
+## Clicks that hit nothing
+
+`onPointerMissed` runs for a click that no handler took. Use it to clear a selection:
+
+```tsx
+import { component, signal } from 'sigx';
+import { Canvas } from '@sigx/three';
+
+const selected = signal(false);
+
+export const Picker = component(() => () => (
+    <Canvas events={{ onPointerMissed: () => { selected.value = false; } }}>
+        <mesh onClick={() => { selected.value = true; }}>
+            <boxGeometry />
+            <meshBasicMaterial color={selected.value ? 'gold' : 'gray'} />
+        </mesh>
+    </Canvas>
+));
+```
+
+## Dragging
+
+Capture the pointer when it is pressed. Then the object gets the movement also when the pointer has left it:
+
+```tsx
+import { component } from 'sigx';
+import { objectRef, type ThreeEvent } from '@sigx/three';
+import { Plane, Vector3, type Mesh } from 'three';
+
+export const Draggable = component(() => {
+    const mesh = objectRef<Mesh>();
+    const floor = new Plane(new Vector3(0, 0, 1), 0);
+    let dragging = false;
+    const end = () => { dragging = false; };
+    return () => (
+        <mesh
+            ref={mesh}
+            onPointerDown={(event: ThreeEvent) => {
+                dragging = true;
+                event.stopPropagation();
+                event.setPointerCapture(event.nativeEvent.pointerId ?? 1);
+            }}
+            onPointerMove={(event: ThreeEvent) => {
+                if (dragging) event.ray.intersectPlane(floor, mesh.current!.position);
+            }}
+            onPointerUp={end}
+            onPointerCancel={end}
+        >
+            <boxGeometry />
+            <meshNormalMaterial />
+        </mesh>
+    );
+});
+```
+
+On a touch screen, also set `style="touch-action: none"` on `<Canvas>`, or the browser scrolls instead.
+
+## Keyboard users
+
+A canvas is one picture to a screen reader and can't be reached by keyboard. Whatever a visitor can do in the scene should also work with an HTML control next to it.

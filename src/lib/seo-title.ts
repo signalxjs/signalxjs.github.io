@@ -37,6 +37,7 @@ const AREA_LABELS: Record<string, string> = {
     mermaid: '@sigx/mermaid',
     richtext: '@sigx/richtext',
     ai: '@sigx/ai',
+    three: '@sigx/three',
     devtools: '@sigx/devtools',
     use: '@sigx/use',
     core: 'SignalX Core',

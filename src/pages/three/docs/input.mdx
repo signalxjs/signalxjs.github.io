@@ -1,0 +1,89 @@
+---
+title: Game input
+description: "Read the keyboard, a gamepad, the pointer and mouse look inside the frame loop, and name your controls with useActionMap"
+layout: docs
+category: Guides
+order: 70
+---
+
+# Game input
+
+<p class="lede">A game asks "is this key down?" on every frame. These functions answer that inside `useFrame`. For clicks on objects, use [events](/three/docs/events/).</p>
+
+## Name your controls
+
+```tsx
+import { component } from 'sigx';
+import { GamepadAxis, objectRef, useActionMap, useFrame } from '@sigx/three';
+import type { Group } from 'three';
+
+export const Player = component(() => {
+    const player = objectRef<Group>();
+    const input = useActionMap(
+        { forward: ['KeyW', 'ArrowUp', 'GamepadUp'], jump: ['Space', 'GamepadA'] },
+        {
+            axes: { turn: { neg: ['KeyA', 'ArrowLeft'], pos: ['KeyD', 'ArrowRight'], stick: GamepadAxis.LeftX } },
+            preventDefault: (code) => code === 'Space' || code.startsWith('Arrow'),
+        },
+    );
+    let height = 0;
+    let speed = 0;
+    useFrame((_, delta) => {
+        const group = player.current!;
+        group.rotation.y -= input.axis('turn') * delta * 2;
+        if (input.isDown('forward')) group.translateZ(-delta * 4);
+        if (input.justPressed('jump') && height === 0) speed = 5;
+        speed -= 12 * delta;
+        height = Math.max(0, height + speed * delta);
+        group.position.y = height;
+    });
+    return () => (
+        <group ref={player}>
+            <mesh position-y={0.5}><boxGeometry /><meshNormalMaterial /></mesh>
+        </group>
+    );
+});
+```
+
+- **`isDown(name)`** is true as long as the key is held.
+- **`justPressed(name)`** and **`justReleased(name)`** are true for one frame.
+- **`axis(name)`** is a number from -1 to 1. Keys give the ends, a stick everything between.
+- Keys have the names of [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code), so `KeyW` is the same place on every keyboard.
+- `preventDefault` stops the page from scrolling on these keys. Without a function, `true` takes every key on the page away from the browser, also Tab.
+
+The keys count for the whole window. If your page has text fields too, listen on one element: `useKeyboard({ target: element })`. It must have the focus to get keys.
+
+## Mouse look
+
+In a first-person game, the mouse turns the camera without leaving the window. The browser allows that only after a click, and Escape ends it:
+
+```tsx
+import { component, onMounted, onUnmounted } from 'sigx';
+import { useFrame, usePointerLock, useThree } from '@sigx/three';
+
+export const Look = component(() => {
+    const { camera, canvas } = useThree();
+    const mouse = usePointerLock();
+    camera.rotation.order = 'YXZ';
+    onMounted(() => canvas!.addEventListener('click', mouse.lock));
+    onUnmounted(() => canvas!.removeEventListener('click', mouse.lock));
+    useFrame(() => {
+        camera.rotation.y -= mouse.movement.x * 0.002;
+        const up = camera.rotation.x - mouse.movement.y * 0.002;
+        camera.rotation.x = Math.max(-1.5, Math.min(1.5, up));
+    });
+    return () => null;
+});
+```
+
+`mouse.isLocked` is a signal, so your HTML can show "Click to play".
+
+## One device at a time
+
+| Function | What it reads |
+|---|---|
+| `useKeyboard()` | `isDown`, `justPressed`, `justReleased` with key codes, and `pressed`, a set of all keys that are down. |
+| `useGamepad(index)` | The same three with `GamepadButton.A` and so on, `axis(GamepadAxis.LeftX)`, and the signal `connected`. |
+| `usePointer()` | `x` and `y` from -1 to 1, with 0 in the middle and up as positive. `dx` and `dy` in pixels since the last frame. |
+
+They work in a component outside `<Canvas>` too. All of them stop when their component goes away.

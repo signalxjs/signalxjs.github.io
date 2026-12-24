@@ -1,0 +1,92 @@
+---
+title: Without a DOM app
+description: "Use @sigx/three-runtime directly: a scene without HTML around it, a smaller bundle with only the classes you use, WebGPU, and tests"
+layout: docs
+category: Guides
+order: 100
+---
+
+# Without a DOM app
+
+<p class="lede">`@sigx/three-runtime` is the renderer below `@sigx/three`. Use it directly for a page that is only a scene, or to ship less of three.js.</p>
+
+`@sigx/three` registers every class of three.js as an element, so all of three.js ends up in your bundle. With the runtime you register what you use:
+
+```bash
+npm install @sigx/three-runtime @sigx/runtime-core @sigx/reactivity three
+```
+
+```tsx
+/** @jsxImportSource @sigx/three-runtime */
+import { component } from '@sigx/runtime-core';
+import { createRoot, extend, objectRef, useFrame } from '@sigx/three-runtime';
+import { BoxGeometry, Mesh, MeshNormalMaterial } from 'three';
+
+extend({ Mesh, BoxGeometry, MeshNormalMaterial });
+
+const Cube = component(() => {
+    const mesh = objectRef<Mesh>();
+    useFrame((_, delta) => { mesh.current!.rotation.y += delta; });
+    return () => <mesh ref={mesh}><boxGeometry /><meshNormalMaterial /></mesh>;
+});
+
+const root = createRoot(document.querySelector('canvas')!, { camera: { position: [0, 0, 4] } });
+root.render(<Cube />);
+```
+
+`root.unmount()` ends it. Elements, props, events, `useFrame`, `useFixedUpdate` and `useThree` work as in the other guides. `<Canvas>`, the loading functions and the input functions are only in `@sigx/three`.
+
+An element that isn't registered throws an error that names the class to add.
+
+## WebGPU
+
+three.js can draw with WebGPU where the browser has it, and with WebGL 2 elsewhere. It works with `<Canvas>` too:
+
+```tsx
+import { component } from 'sigx';
+import { Canvas } from '@sigx/three';
+import { webgpu } from '@sigx/three-runtime/webgpu';
+
+export const Scene = component(() => () => (
+    <Canvas gl={webgpu()}>
+        <mesh><boxGeometry /><meshNormalMaterial /></mesh>
+    </Canvas>
+));
+```
+
+The renderer needs a moment to start, and the scene appears when it is ready. It comes on top of the WebGL one in your bundle. three.js warns in the console that it is there more than once, because both renderers are. That is harmless. Add `@sigx/three-runtime` to your dependencies for this import.
+
+## Tests
+
+A root needs no canvas. Without one, a scene can run in Node, and you decide when time passes:
+
+```tsx
+/** @jsxImportSource @sigx/three-runtime */
+import { expect, test } from 'vitest';
+import { component } from '@sigx/runtime-core';
+import { createRoot, extend, useFrame, objectRef } from '@sigx/three-runtime';
+import { Mesh } from 'three';
+
+extend({ Mesh });
+
+const Spinner = component(() => {
+    const mesh = objectRef<Mesh>();
+    useFrame((_, delta) => { mesh.current!.rotation.y += delta; });
+    return () => <mesh ref={mesh} name="spinner" />;
+});
+
+test('turns with time', () => {
+    const root = createRoot(null, {
+        frameloop: 'never',
+        size: { width: 100, height: 100 },
+        gl: { render() {} },
+    });
+    root.render(<Spinner />);
+    root.advance(0.05);
+    root.advance(0.05);
+    expect(root.scene.getObjectByName('spinner')!.rotation.y).toBeCloseTo(0.1);
+    root.unmount();
+});
+```
+
+One step counts as at most 0.1 seconds.
