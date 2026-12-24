@@ -1,5 +1,4 @@
 ---
-draft: true
 title: Connecting an inspector
 description: "Choose a transport and connect a browser extension or external inspector to @sigx/devtools"
 layout: docs
@@ -12,6 +11,43 @@ order: 30
 The plugin is transport-agnostic. It speaks a small JSON protocol through a `Transport`
 and lets you swap how those messages travel: `postMessage` for browser panels and
 extensions, WebSocket for non-browser hosts, or your own implementation.
+
+## Get a panel
+
+There are two, and neither is in a store or on npm yet. Build them once from the
+[repository](https://github.com/signalxjs/devtools):
+
+```bash
+git clone https://github.com/signalxjs/devtools
+cd devtools
+pnpm install
+pnpm build
+```
+
+### In Chrome or Edge
+
+1. Open `chrome://extensions` (`edge://extensions` in Edge) and turn on **Developer mode**.
+2. Choose **Load unpacked** and pick the folder `packages/extension/dist`.
+3. Open your app, open the browser's developer tools, and choose the **SignalX** panel.
+
+The browser stops an extension that has been quiet for a while. The panel notices and connects again by
+itself; you don't have to reload the page.
+
+### For an app that isn't in a browser
+
+For Lynx, the terminal or Node, start the inspector and open `http://localhost:8098` in a browser:
+
+```bash
+node packages/inspector/bin/sigx-devtools-inspector.js
+```
+
+Connect the app to it with the [WebSocket transport](#non-browser-hosts-websocket). `SIGX_DEVTOOLS_PORT`
+sets another port. It shows one app at a time.
+
+### What it shows
+
+**Components** is the tree. Pick a component for its props, its signals and effects, and how often they
+changed. **Activity** lists store actions, state changes in stores, and route changes.
 
 ## How the wire works
 
@@ -80,9 +116,8 @@ so a content script must relay envelopes both directions:
   `{ __sigx: 'SIGX_DEVTOOLS', dir: 'to-page', msg }`.
 
 The page-side plugin needs no extra configuration for this — the default `postMessage`
-transport already produces the envelopes the content script filters on. The content
-script, the extension panel, and any standalone inspector are separate packages outside
-`@sigx/devtools`.
+transport already produces the envelopes the content script filters on. This is for an extension of your
+own; [the SignalX one](#in-chrome-or-edge) does it already.
 
 ## Non-browser hosts: WebSocket
 
@@ -103,8 +138,8 @@ defineApp(<App />)
     .mount('#app');
 ```
 
-`createWebSocketTransport` defaults to `ws://localhost:8098/page` — the path the bundled
-`sigx-devtools-inspector` relay listens on for page-side clients. While disconnected it
+`createWebSocketTransport` defaults to `ws://localhost:8098/page` — the path the
+[inspector](#for-an-app-that-isnt-in-a-browser) listens on for page-side clients. While disconnected it
 queues outgoing messages (up to `maxQueue`, default 1000, dropping the oldest on
 overflow) and flushes them on connect. It auto-reconnects with exponential backoff
 capped by `maxBackoffMs` (default 30000ms). If no `WebSocket` constructor is available

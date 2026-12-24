@@ -164,7 +164,7 @@ const RAW_PACKAGES: SigxPackage[] = [
     { id: 'devtools', npm: '@sigx/devtools', title: 'DevTools', cat: 'tooling', target: 'foundation',
       hue: 196, glyph: '⊙', status: 'beta', version: '0.0.1',
       tag: 'Inspect signals at runtime',
-      blurb: 'A browser panel to trace the reactive graph, time-travel effects and inspect components.' },
+      blurb: 'A panel for your running app: the component tree with props and signals, store actions and route changes.' },
 ];
 
 /**
@@ -191,7 +191,7 @@ const SHOW_UNRELEASED =
     typeof __SIGX_SHOW_UNRELEASED__ !== 'undefined' && __SIGX_SHOW_UNRELEASED__;
 const SHOW_ACTORS = ACTORS_RELEASED || SHOW_UNRELEASED;
 
-/** Same gate for `@sigx/devtools`, which has not been published yet. */
+/** Same gate for `@sigx/devtools`. */
 const SHOW_DEVTOOLS = DEVTOOLS_RELEASED || SHOW_UNRELEASED;
 
 /**
