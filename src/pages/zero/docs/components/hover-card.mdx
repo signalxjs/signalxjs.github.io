@@ -1,0 +1,110 @@
+---
+title: "Hover Card"
+description: "The @sigx/zero HoverCard component — a preview card that opens when the pointer rests on a link, and may hold links and buttons of its own."
+layout: docs
+category: ["Components", "Overlays"]
+order: 207
+---
+
+# Hover Card
+
+<p class="lede">A preview of what is behind a link: a profile behind a name, a page behind a
+reference. It opens when the pointer rests on the link or the keyboard focuses it, and what is in
+it can be clicked.</p>
+
+## Import
+
+```tsx
+import { HoverCard } from '@sigx/zero/hover-card';
+```
+
+`HoverCard` is a compound: `HoverCard.Root`, `HoverCard.Trigger`, `HoverCard.Popup`,
+`HoverCard.Arrow`. It is also re-exported from the `@sigx/zero` root, together with
+`hoverCardAnatomy` and `useHoverCardContext`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { HoverCard } from '@sigx/zero/hover-card';
+
+const Mention = component(() => () => (
+    <HoverCard.Root>
+        <HoverCard.Trigger href="/users/ada">@ada</HoverCard.Trigger>
+        <HoverCard.Popup>
+            <HoverCard.Arrow />
+            <strong>Ada Lovelace</strong>
+            <p>Writes about the Analytical Engine.</p>
+            <a href="/users/ada/followers">1,200 followers</a>
+        </HoverCard.Popup>
+    </HoverCard.Root>
+));
+```
+
+The trigger is an ordinary link, and a click follows it.
+
+**Don't put anything only in the card.** Touch has no hover, so on a phone it never opens, and a
+screen reader is not told about it. The page behind the link must have the same content.
+
+### When it opens and closes
+
+- It opens 700 ms after the pointer comes to rest on the trigger, and at once on keyboard focus.
+  `openDelay` changes the first, `openOnFocus={false}` turns the second off.
+- It closes 300 ms (`closeDelay`) after the pointer has left the link and the card. A pointer on its
+  way to the card does not close it, even when it is slow.
+- While something in the card has focus, it stays open.
+- Escape closes it, and focus goes back to the link. A click elsewhere on the page does not.
+
+## Anatomy
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `trigger` | `a` | `open` \| `closed` | `focus-visible` | The link, and the anchor. Carries the variant axes. `asChild`. |
+| `popup` | `div` | `open` \| `closed` | — | `popover="manual"`, `data-placement` (resolved). Renders the trigger's axes too. |
+| `arrow` | `span` | — | — | Only when you render it. `aria-hidden`. Inside `popup`. |
+
+HoverCard's Root renders no element. The popup has no `role`, and the trigger no `aria-expanded` or
+`aria-describedby`: the card is an extra, not a description.
+
+## Props
+
+### `HoverCard.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `model` | `boolean` | — | Two-way binding of the open state. |
+| `defaultOpen` | `boolean` | `false` | Initial state when uncontrolled. |
+| `openChange` | event `(open: boolean)` | — | Fires whenever the open state changes. |
+| `openDelay` | `number` | `700` | How long the pointer rests before the card opens, in ms. |
+| `closeDelay` | `number` | `300` | Delay before closing after the pointer leaves, in ms. |
+| `openOnFocus` | `boolean` | `true` | Open on keyboard focus. |
+| `placement` | `Placement` | `'bottom'` | Preferred side and alignment. |
+| `offset` | `number` | `8` | Gap between the link and the card, in px. |
+| `alignOffset` | `number` | `0` | Shift along the edge for a `-start` / `-end` placement, in px. |
+| `collisionPadding` | `number` | `8` | Space kept to the edge of the window, in px. |
+| `arrowPadding` | `number` | `8` | Space between the arrow and the card's corners, in px. |
+| `positionStrategy` | `PositionStrategy` | fixed-coordinates | Replaces the positioning implementation. |
+
+### `HoverCard.Trigger`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `href` | `string` | — | Where the link goes. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/) for the scope. |
+| `click`, `keydown`, `focus`, `blur` | events | — | Your handlers. |
+| `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
+| `class` | `string` | — | Extra classes. |
+
+### `HoverCard.Popup`, `HoverCard.Arrow`
+
+`class`. The arrow takes children, such as an SVG, in place of the design system's drawing.
+
+## In the shipped design systems
+
+`@sigx/zero-basic` and `@sigx/zero-daisyui` style every part and wire `color` (the eight recommended
+roles) and `size` (`xs`–`xl`) on the trigger.
+
+## Related
+
+[`Tooltip`](/zero/docs/components/tooltip/) for a short label ·
+[`Popover`](/zero/docs/components/popover/) for content the user opens with a click.

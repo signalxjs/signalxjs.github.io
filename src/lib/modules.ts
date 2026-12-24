@@ -683,8 +683,8 @@ export const COMPONENT_CATALOGS: Record<string, { cat: string; items: string[] }
     // src/pages/zero/docs/components/.
     zero: [
         { cat: 'Layout', items: ['Stack', 'Spacer', 'Grid', 'Center', 'Box', 'Container', 'App Shell'] },
-        { cat: 'Actions & disclosure', items: ['Button', 'Toggle', 'Toggle Group', 'Tabs', 'Collapsible', 'Accordion'] },
-        { cat: 'Overlays', items: ['Dialog', 'Drawer', 'Popover', 'Tooltip', 'Menu', 'Toast'] },
+        { cat: 'Actions & disclosure', items: ['Button', 'Toggle', 'Toggle Group', 'Tabs', 'Collapsible', 'Accordion', 'Hotkeys'] },
+        { cat: 'Overlays', items: ['Dialog', 'Drawer', 'Popover', 'Tooltip', 'Hover Card', 'Menu', 'Menubar', 'Toast'] },
         { cat: 'Form controls', items: ['Field', 'Input', 'Textarea', 'Number Input', 'Checkbox', 'Switch', 'Radio Group', 'Select', 'Combobox', 'Slider', 'Rating Group', 'File Upload'] },
         { cat: 'Navigation', items: ['Navbar', 'Nav List', 'Breadcrumbs', 'Pagination', 'Steps', 'Tree View'] },
         { cat: 'Content', items: ['Card', 'Alert', 'Badge', 'Divider', 'Avatar', 'Progress', 'Radial Progress', 'Skeleton', 'Spinner', 'Kbd', 'Status', 'Indicator', 'Stats', 'Timeline', 'Chat', 'Join'] },

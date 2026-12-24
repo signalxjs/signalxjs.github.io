@@ -1,0 +1,130 @@
+---
+title: "Hotkeys"
+description: "Keyboard shortcuts with @sigx/zero — the Hotkeys component and createHotkeys, which stay quiet while the user types or a dialog is open."
+layout: docs
+category: ["Components", "Actions & disclosure"]
+order: 107
+---
+
+# Hotkeys
+
+<p class="lede">Keyboard shortcuts for the page. They don't fire while the user types in a field, or
+while a dialog or a menu is open.</p>
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Hotkeys } from '@sigx/zero/hotkeys';
+
+const Inbox = component(({ signal }) => {
+    const state = signal({ row: 0, help: false });
+
+    return () => (
+        <main>
+            <Hotkeys
+                bindings={{
+                    j: () => { state.row++; },
+                    k: () => { state.row--; },
+                    '?': () => { state.help = !state.help; },
+                }}
+            />
+            <p>Row {state.row}</p>
+            {state.help && <p>j is next, k is previous.</p>}
+        </main>
+    );
+});
+```
+
+`Hotkeys` renders nothing. It listens while it is on the page. `createHotkeys` from
+`@sigx/zero/behaviors` does the same in the setup of a component:
+
+```tsx
+import { component } from 'sigx';
+import { createHotkeys } from '@sigx/zero/behaviors';
+
+const Editor = component(({ signal }) => {
+    const state = signal({ saved: false });
+    createHotkeys({ 'Control+S Meta+S': () => { state.saved = true; } });
+
+    return () => <p>{state.saved ? 'Saved' : 'Not saved'}</p>;
+});
+```
+
+## How to write a key
+
+The syntax is that of the `aria-keyshortcuts` attribute: modifiers and one key, joined by `+`. A
+space means "or".
+
+| You write | The user presses |
+|---|---|
+| `j` | J, with no modifier |
+| `Shift+K` | Shift and K |
+| `Control+S Meta+S` | Ctrl+S, or Cmd+S on a Mac |
+| `?`, `/` | That character, wherever it is on the keyboard |
+| `Escape`, `F8`, `ArrowDown`, `Space` | That key. The names are those of `KeyboardEvent.key`. |
+
+Modifiers must match exactly: `j` does not fire for Ctrl+J. A modifier that doesn't exist, such as
+`Mod+S`, throws.
+
+## When it does not fire
+
+- The user is typing: in a text field, a `<textarea>`, a `<select>` or an editable element, or with
+  an input method. This holds for shortcuts with Ctrl too.
+- A modal dialog, menu, select, combobox or popover is open.
+- The key was pressed inside a non-modal Dialog or Drawer.
+- Something else has handled the key already (`preventDefault()`).
+
+To have shortcuts in a dialog, put `target` on an element inside it.
+
+When a shortcut fires, the browser's own action for that key is prevented.
+
+## In a menu
+
+`keyshortcuts` on a Menu item tells a screen reader about a shortcut, and `Menu.Shortcut` shows it.
+Neither listens for the key. Use the same string for all of it:
+
+```tsx
+import { component } from 'sigx';
+import { Hotkeys } from '@sigx/zero/hotkeys';
+import { Menu } from '@sigx/zero/menu';
+
+const FileMenu = component(() => {
+    const save = () => console.log('saved');
+
+    return () => (
+        <>
+            <Hotkeys bindings={{ 'Control+S': save }} />
+            <Menu.Root onSelect={(item) => { if (item === 'save') save(); }}>
+                <Menu.Trigger>File</Menu.Trigger>
+                <Menu.Popup>
+                    <Menu.Item value="save" keyshortcuts="Control+S">
+                        Save <Menu.Shortcut>Ctrl+S</Menu.Shortcut>
+                    </Menu.Item>
+                </Menu.Popup>
+            </Menu.Root>
+        </>
+    );
+});
+```
+
+## Props
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `bindings` | `Record<string, (e: KeyboardEvent) => void>` | required | A handler for each key. The first match wins. |
+| `enabled` | `boolean` | `true` | Listen at all. |
+| `target` | `EventTarget \| null` | `document` | Where to listen. `null` listens nowhere. |
+
+`createHotkeys(bindings, { enabled, target })` takes the same. There `bindings` and `enabled` may be
+functions, and `target` is one.
+
+For a listener of your own, `@sigx/zero/behaviors` also exports:
+
+| Function | Answers |
+|---|---|
+| `matchesHotkey(e, 'Control+S')` | Is this event that shortcut? |
+| `parseHotkey('Control+S')` | The shortcut in parts. |
+| `isEditableTarget(e.target)` | Is the user typing? |
+| `keyboardOwnedElsewhere(scope?, origin?)` | Is a dialog or a popup open that takes the keys? |
+| `matchesKeyCombo(e, ['altKey', 'KeyT'])` | Are all these keys down? The form that Toast's `hotkey` takes. |

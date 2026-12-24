@@ -1,6 +1,6 @@
 ---
 title: "Popover"
-description: "The @sigx/zero Popover component — an anchor-positioned, non-modal overlay on the popover attribute, rendering the trigger / popup / title / close anatomy with placement, offset and a pluggable position strategy."
+description: "The @sigx/zero Popover component — an anchor-positioned, non-modal overlay on the popover attribute, rendering the trigger / popup / title / description / arrow / anchor / close anatomy with placement, offset and a pluggable position strategy."
 layout: docs
 category: ["Components", "Overlays"]
 order: 203
@@ -20,7 +20,7 @@ import { Popover } from '@sigx/zero/popover';
 ```
 
 `Popover` is a compound: `Popover.Root`, `Popover.Trigger`, `Popover.Popup`, `Popover.Title`,
-`Popover.Close`. It is also re-exported from the `@sigx/zero` root, together with
+`Popover.Description`, `Popover.Close`, `Popover.Arrow`, `Popover.Anchor`. It is also re-exported from the `@sigx/zero` root, together with
 `popoverAnatomy` and `usePopoverContext`.
 
 ## Usage
@@ -63,9 +63,46 @@ top layer when it opens; there is no Portal and no z-index to manage.
 `placement` is one of the fourteen names in the placement vocabulary — `top`, `bottom`,
 `left`, `right`, each alone or with `-start` / `-end`, plus the logical `start` and `end`.
 The position behavior flips to the opposite side when there is no room and stamps the
-*resolved* placement as `data-placement` on the popup, so a recipe pointing an arrow at the
-trigger reads the attribute, not the prop. `offset` is the gap in pixels. See
+*resolved* placement as `data-placement` on the popup. `offset` is the gap in pixels, and
+`alignOffset` moves a `-start` or `-end` popup along the edge. The popup keeps 8 px
+(`collisionPadding`) to the edge of the window. See
 [Positioning](/zero/docs/behaviors/#positioning).
+
+### An arrow
+
+```tsx
+<Popover.Popup>
+    <Popover.Arrow />
+    …
+</Popover.Popup>
+```
+
+The arrow points at the middle of the trigger, also after the popup has moved to fit the window. The
+design system draws it. [Tooltip](/zero/docs/components/tooltip/), [Menu](/zero/docs/components/menu/)
+and [Hover Card](/zero/docs/components/hover-card/) have the same part.
+
+### Place it against something else
+
+```tsx
+<Popover.Root placement="bottom-start">
+    <Popover.Anchor class="date-field">
+        <input aria-label="Date" />
+        <Popover.Trigger aria-label="Open the calendar">📅</Popover.Trigger>
+    </Popover.Anchor>
+    <Popover.Popup>…</Popover.Popup>
+</Popover.Root>
+```
+
+With a `Popover.Anchor`, the popup sits against that element, here the whole field. The trigger still
+opens and closes it.
+
+### Focus and staying open
+
+`initialFocus` and `finalFocus` say what to focus when it opens and after it closes, and
+`preventDefault()` in `onEscapeKeyDown` or `onInteractOutside` keeps it open. Both work as on Dialog:
+see [Where focus goes](/zero/docs/components/dialog/#where-focus-goes) and
+[Keep it open](/zero/docs/components/dialog/#keep-it-open). If the user clicks into a field outside,
+focus stays there.
 
 ### A custom position strategy
 
@@ -93,18 +130,21 @@ the ARIA and the anchor `ref` land on your element.
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
 | `trigger` | `button` | `open` \| `closed` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`. The anchor. Carries the variant axes. `asChild`. |
-| `popup` | `div` | `open` \| `closed` | — | `popover="auto"`, `role="dialog"`, `tabIndex=-1`, `data-placement` (resolved), `aria-labelledby` while a Title renders. |
+| `popup` | `div` | `open` \| `closed` | — | `popover="auto"`, `role="dialog"`, `tabIndex=-1`, `data-placement` (resolved), `aria-labelledby` / `aria-describedby` while a Title / Description renders. |
 | `title` | `h3` | — | — | Inside `popup`. |
+| `description` | `p` | — | — | Inside `popup`. |
+| `arrow` | `span` | — | — | Only when you render it. `aria-hidden`. Inside `popup`. |
+| `anchor` | `div` | — | — | What the popup is placed against, when rendered. `asChild`. |
 | `close` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Closes the popover. Inside `popup`. `asChild`. |
 
 Popover's Root renders a fragment, so there is no `root` part. The **trigger** is the carrier
-part: the variant axes live on `Popover.Trigger`, and a design system's axis rules for the
-scope anchor there. The popup is a top-layer sibling of the trigger, so colour styles the
-trigger, never the popup.
+part: the variant axes live on `Popover.Trigger`. The popup is not inside the trigger, so it renders
+the same `data-color`, `data-size` and `data-variant` itself, and a design system can style it by
+them.
 
 The popup is a `role="dialog"`, and so receives focus on open — the first tabbable inside it,
 or the popup itself — and focus returns to the trigger on close. ARIA wiring is presence-aware:
-the popup references its `Title` id only while that part is rendered. Trigger and close
+the popup references its `Title` and `Description` only while they are rendered. Trigger and close
 publish [press feedback](/zero/docs/behaviors/#press-feedback). See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
@@ -119,6 +159,13 @@ publish [press feedback](/zero/docs/behaviors/#press-feedback). See
 | `openChange` | event `(open: boolean)` | — | Fires whenever the open state changes. |
 | `placement` | `Placement` | `'bottom'` | Preferred side and alignment; the resolved value renders as `data-placement` on the popup. |
 | `offset` | `number` | `6` | Gap between the trigger and the popup, in px. |
+| `alignOffset` | `number` | `0` | Shift along the edge for a `-start` / `-end` placement, in px. |
+| `collisionPadding` | `number` | `8` | Space kept to the edge of the window, in px. |
+| `arrowPadding` | `number` | `8` | Space between the arrow and the popup's corners, in px. |
+| `initialFocus` | `() => HTMLElement \| null` | — | What to focus on open. |
+| `finalFocus` | `() => HTMLElement \| null` | — | What to focus after close. |
+| `escapeKeyDown` | event `(e: KeyboardEvent)` | — | Before Escape closes it. `preventDefault()` keeps it open. |
+| `interactOutside` | event `(e: InteractOutsideEvent)` | — | Before a press outside closes it. `preventDefault()` keeps it open. |
 | `positionStrategy` | `PositionStrategy` | fixed-coordinates | Replaces the positioning implementation. |
 
 ### `Popover.Trigger`
@@ -130,9 +177,9 @@ publish [press feedback](/zero/docs/behaviors/#press-feedback). See
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
 
-### `Popover.Popup`, `Popover.Title`
+### `Popover.Popup`, `Popover.Title`, `Popover.Description`, `Popover.Arrow`, `Popover.Anchor`
 
-Only `class`.
+`class`. `Popover.Anchor` also takes `asChild`.
 
 ### `Popover.Close`
 
@@ -160,6 +207,7 @@ every shipped design system, including the `open` / `closed` transition on `popu
 
 ## Related
 
+[`Hover Card`](/zero/docs/components/hover-card/) for a preview that opens on hover ·
 [`Tooltip`](/zero/docs/components/tooltip/) for a hover label with no interactive content ·
 [`Menu`](/zero/docs/components/menu/) for a list of actions ·
 [`Dialog`](/zero/docs/components/dialog/) when the surface must be modal.
