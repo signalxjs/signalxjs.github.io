@@ -1,0 +1,174 @@
+---
+title: "Chip"
+description: "The @sigx/zero Chip and ChipGroup components — small filters, tags and suggestions that act, select or can be removed, with one tab stop per group."
+layout: docs
+category: ["Components", "Actions & disclosure"]
+order: 108
+---
+
+# Chip
+
+<p class="lede">A small thing to press: a filter, a tag, a suggestion. A chip can act, be switched on
+and off, or be removed. `ChipGroup` holds several of them, with one value and one tab stop.</p>
+
+## Import
+
+```tsx
+import { Chip } from '@sigx/zero/chip';
+import { ChipGroup } from '@sigx/zero/chip-group';
+```
+
+`Chip` is a compound: `Chip.Root`, `Chip.Action`, `Chip.Icon`, `Chip.Label`, `Chip.Remove`. `ChipGroup` has
+`ChipGroup.Root`. Both are also re-exported from the `@sigx/zero` root, together with `chipAnatomy` and
+`chipGroupAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Chip } from '@sigx/zero/chip';
+import { ChipGroup } from '@sigx/zero/chip-group';
+
+const Filters = component(({ signal }) => {
+    const state = signal({ filters: ['open'] });
+
+    return () => (
+        <ChipGroup.Root label="Filters" selectable multiple model={() => state.filters}>
+            <Chip.Root value="open"><Chip.Action>Open</Chip.Action></Chip.Root>
+            <Chip.Root value="mine">
+                <Chip.Action><Chip.Icon>★</Chip.Icon><Chip.Label>Mine</Chip.Label></Chip.Action>
+            </Chip.Root>
+        </ChipGroup.Root>
+    );
+});
+```
+
+`Chip.Action` is the button. The group's model holds the `value` of the chips that are on.
+
+- With `multiple` it is a `string[]`. Without, it is a `string`, and `''` when none is on.
+- In single mode, pressing the chip that is on turns it off. `deselectable={false}` keeps one on.
+- Without `selectable` the group has no value; its chips only act or can be removed.
+
+### Chips that can be removed
+
+```tsx
+import { component } from 'sigx';
+import { Chip } from '@sigx/zero/chip';
+import { ChipGroup } from '@sigx/zero/chip-group';
+
+const Recipients = component(({ signal }) => {
+    const state = signal({ people: ['Ada', 'Grace', 'Alan'] });
+    const drop = (name: string) => { state.people = state.people.filter((p) => p !== name); };
+
+    return () => (
+        <ChipGroup.Root label="Recipients">
+            {state.people.map((name) => (
+                <Chip.Root key={name} value={name} removable onRemove={() => drop(name)}>
+                    <Chip.Action>{name}</Chip.Action>
+                    <Chip.Remove />
+                </Chip.Root>
+            ))}
+        </ChipGroup.Root>
+    );
+});
+```
+
+`remove` fires for a press on `Chip.Remove` and, with `removable`, for Backspace or Delete on the chip. Zero
+doesn't take the chip away; you do. In a group the focus moves to the next chip.
+
+### A chip on its own
+
+```tsx
+<Chip.Root><Chip.Action onClick={() => ask('Weather today')}>Weather today</Chip.Action></Chip.Root>
+<Chip.Root selectable model={() => state.starred}><Chip.Action>Starred</Chip.Action></Chip.Root>
+<Chip.Root><Chip.Action asChild>{(p) => <a href="/tags/news" {...p}>news</a>}</Chip.Action></Chip.Root>
+```
+
+A chip can be a plain button, a switch with a `boolean` model, or a link.
+
+### In a form
+
+With a `name` a selectable group posts its value, one field per chip that is on. `required`, `invalid` and
+`disabled` work as for every [form control](/zero/docs/components/field/).
+
+## Anatomy
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `div` | `on` \| `off`, when selectable | `selected`, `disabled` | Carries the variant axes. |
+| `action` | `button` | `on` \| `off`, when selectable | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-pressed` when selectable. Inside `root`. `asChild`. |
+| `icon` | `span` | — | — | `aria-hidden`. Inside `action`. |
+| `label` | `span` | — | — | The text; only needed beside an icon. Inside `action`. |
+| `remove` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Named "Remove" and the chip's text; content `×`. Not a tab stop. Inside `root`. |
+
+These carry `data-scope="chip"`. The group is a scope of its own, `chip-group`:
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `div` | — | `disabled`, `invalid`, `required` | `role="group"`, `data-orientation`. Carries the variant axes. |
+| `hidden-input` | `select` | — | — | The posted value, visually hidden. Only with a `name` and `selectable`. |
+
+## Props
+
+### `Chip.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `value` | `string` | — | What the chip adds to its group's value. |
+| `selectable` | `boolean` | `false` | The chip can be on or off. In a selectable group it always can. |
+| `model` | `boolean` | — | Two-way binding of on and off, outside a group. |
+| `defaultSelected` | `boolean` | `false` | Initial state when uncontrolled. |
+| `selectedChange` | event `(selected: boolean)` | — | Fires whenever it turns on or off, outside a group. |
+| `removable` | `boolean` | `false` | Backspace and Delete ask to remove the chip. |
+| `remove` | event | — | The user wants the chip gone. |
+| `label` | `string` | — | Accessible name of the action, for a chip with only an icon. |
+| `disabled` | `boolean` | `false` | The chip does nothing. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes. |
+
+### `Chip.Action`
+
+`onClick`, `onKeydown`, `onFocus`, `onBlur`, `asChild`, `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
+### `Chip.Icon`, `Chip.Label`, `Chip.Remove`
+
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+`Chip.Remove` also takes `label`, its accessible name.
+
+### `ChipGroup.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `selectable` | `boolean` | `false` | The group has a value. |
+| `multiple` | `boolean` | `false` | More than one chip can be on; the value is a `string[]`. |
+| `model` | `string`; `string[]` under `multiple` | — | Two-way binding of the chips that are on. |
+| `defaultValue` | the model's type | `''`; `[]` under `multiple` | Initial value when uncontrolled. |
+| `valueChange` | event, the model's type | — | Fires whenever the value changes. |
+| `deselectable` | `boolean` | `true` | In single mode, pressing the chip that is on turns it off. |
+| `label` | `string` | — | Accessible name of the group. |
+| `loop` | `boolean` | `true` | Arrow keys wrap around the ends. |
+| `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | The arrow keys' direction. |
+| `name` / `form` / `required` / `invalid` / `disabled` | form props | — | See [In a form](#in-a-form). |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes. |
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| Enter / Space | Press the chip. |
+| Backspace / Delete | Ask to remove it, when `removable`. |
+| Arrow keys | In a group, move to the next / previous chip. ArrowRight and ArrowLeft swap under RTL. |
+| Home / End | In a group, first / last chip. |
+| Tab | Into and out of the group: it is one tab stop. |
+
+## In the shipped design systems
+
+zero-basic and zero-daisyui both have `color` (the eight recommended roles) and `size` (`xs`–`xl`) on the chip
+and on the group, and no `variant` or `mods`.
+
+## Related
+
+[Toggle Group](/zero/docs/components/toggle-group/) for a row of buttons joined into one control,
+[Badge](/zero/docs/components/badge/) for a label nobody presses.

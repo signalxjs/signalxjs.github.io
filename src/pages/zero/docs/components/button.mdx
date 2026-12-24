@@ -47,9 +47,27 @@ A link that looks like a button is `asChild` over an `<a>`. It stays a real link
 ```
 
 With `asChild` the default slot receives the part's attribute bag; spread it so the anatomy
-lands on your element. A native `<button disabled>` is inert by itself; an `asChild` element
-is not, so a disabled `asChild` button gets `aria-disabled="true"` and its click is
-suppressed by the component.
+lands on your element, after your own attributes, as above. A disabled link loses its `href` and leaves the
+tab order, so it leads nowhere.
+
+### On another element
+
+```tsx
+<Button.Root asChild>{(p) => <span {...p}>Save</span>}</Button.Root>
+```
+
+An element that isn't a button by itself gets what it lacks: `role="button"`, a tab stop, and Enter and
+Space. That happens when it mounts, so server-rendered HTML doesn't have it yet.
+
+### Disabled, but reachable
+
+```tsx
+<Button.Root disabled focusableWhenDisabled aria-describedby="why">Publish</Button.Root>
+<p id="why">Add a title first.</p>
+```
+
+A disabled button can't be reached with the keyboard, so nobody there hears why it is off. With
+`focusableWhenDisabled` it stays a tab stop and still does nothing.
 
 A design system's recipes live in `@layer zero.recipes`, and any unlayered rule beats any
 layered one whatever its specificity — so an app stylesheet with a plain `a { color: … }`
@@ -118,6 +136,7 @@ keyboard-parity, and able to outlive release so a one-shot ripple always plays o
 |---|---|---|---|
 | `type` | `'button' \| 'submit' \| 'reset'` | `'button'` | The native button type. |
 | `disabled` | `boolean` | `false` | Inert; renders `data-disabled` (and `aria-disabled` under `asChild`). |
+| `focusableWhenDisabled` | `boolean` | `false` | A disabled button stays a tab stop: `aria-disabled` instead of `disabled`. |
 | `loading` | `boolean` | `false` | Work in flight: `data-state="loading"`, `aria-busy`, `aria-disabled`, activation blocked, focus kept; renders the `spinner` part. |
 | `name` / `value` / `form` | `string` | — | The native button's form attributes, on the built-in `<button>`. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |

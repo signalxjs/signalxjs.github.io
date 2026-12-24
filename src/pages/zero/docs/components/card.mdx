@@ -20,7 +20,7 @@ import { Card } from '@sigx/zero/card';
 ```
 
 `Card` is a compound: `Card.Root`, `Card.Header`, `Card.Title`, `Card.Description`,
-`Card.Body`, `Card.Footer`. It is also re-exported from the `@sigx/zero` root, together with
+`Card.Body`, `Card.Footer`, `Card.Media`. It is also re-exported from the `@sigx/zero` root, together with
 `cardAnatomy`. There is no context hook — a card has nothing to share with its parts.
 
 ## Usage
@@ -62,22 +62,28 @@ its own. Whatever state the content has lives in the content.
 Every part below `Card.Root` is optional. A card is often just `root` and `body`; a header
 with no title, or a footer with no header, are all fine.
 
-### When the outline differs
+### A picture
 
 ```tsx
 <Card.Root>
-    <Card.Header>
-        <h2 data-scope="card" data-part="title">Quarterly figures</h2>
-    </Card.Header>
-    <Card.Body>…</Card.Body>
+    <Card.Media asChild>{(p) => <img {...p} src="/ridge.jpg" alt="The ridge at sunrise" />}</Card.Media>
+    <Card.Header><Card.Title>Ridge walk</Card.Title></Card.Header>
 </Card.Root>
+```
+
+`Card.Media` runs from edge to edge, while the other parts keep their padding. It goes first or last in the
+card. Without `asChild` it is a `<div>`, for a video or a map.
+
+### When the outline differs
+
+```tsx
+<Card.Title asChild>{(p) => <h2 {...p}>Quarterly figures</h2>}</Card.Title>
 ```
 
 `Card.Title` renders an `<h3>` — the level that sits under a page (`h1`) and a section
 (`h2`) without the consumer having to think, so a page of cards is navigable from a heading
-list. When your document outline needs a different level, render your own heading inside
-`Card.Header`; giving it the same `data-scope` / `data-part` pair keeps the design system's
-title recipe applying.
+list. When your document outline needs a different level, use `asChild`. `Card.Description`, a `<p>`, takes it
+too.
 
 ### A card that needs a name
 
@@ -110,9 +116,10 @@ changing the element. See
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
 | `root` | `div` | — | — | Carries the variant axes. `asChild`. |
+| `media` | `div` | — | — | A picture or video from edge to edge. Inside `root`. `asChild`. |
 | `header` | `div` | — | — | The top band. Inside `root`. |
-| `title` | `h3` | — | — | A heading in the document outline. Inside `header`. |
-| `description` | `p` | — | — | Inside `header`. |
+| `title` | `h3` | — | — | A heading in the document outline. Inside `header`. `asChild`. |
+| `description` | `p` | — | — | Inside `header`. `asChild`. |
 | `body` | `div` | — | — | The main band. Inside `root`. |
 | `footer` | `div` | — | — | The action row. Inside `root`. |
 
@@ -138,9 +145,9 @@ that says nothing. If nobody needs to be told about it, it is a card.
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag — for an `<article>` or `<section>`. |
 | `class` | `string` | — | Extra classes on the root element. |
 
-### `Card.Header`, `Card.Title`, `Card.Description`, `Card.Body`, `Card.Footer`
+### `Card.Media`, `Card.Header`, `Card.Title`, `Card.Description`, `Card.Body`, `Card.Footer`
 
-`class` and the forwarded HTML attributes. Each renders its part around its children.
+`class` and the forwarded HTML attributes. `Media`, `Title` and `Description` also take `asChild`.
 
 ## In the shipped design systems
 

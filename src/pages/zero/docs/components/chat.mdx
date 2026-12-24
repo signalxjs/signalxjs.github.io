@@ -29,6 +29,7 @@ import { Chat } from '@sigx/zero/chat';
 ```tsx
 import { component } from 'sigx';
 import { Chat } from '@sigx/zero/chat';
+import { ChatLog } from '@sigx/zero/chat-log';
 
 const Transcript = component(({ signal }) => {
     const state = signal({
@@ -39,15 +40,19 @@ const Transcript = component(({ signal }) => {
     });
 
     return () => (
-        <div role="log" aria-label="Conversation with Ada">
-            {state.messages.map((m) => (
-                <Chat.Root placement={m.mine ? 'end' : 'start'} color={m.mine ? 'primary' : undefined}>
-                    {!m.mine && <Chat.Avatar><img src="/ada.png" alt="" /></Chat.Avatar>}
-                    <Chat.Header>{m.from} · {m.at}</Chat.Header>
-                    <Chat.Bubble>{m.text}</Chat.Bubble>
-                    <Chat.Footer>Delivered</Chat.Footer>
-                </Chat.Root>
-            ))}
+        <div style="display: grid; height: 24rem">
+            <ChatLog.Root label="Conversation with Ada">
+                <ChatLog.Content>
+                    {state.messages.map((m) => (
+                        <Chat.Root key={m.at} placement={m.mine ? 'end' : 'start'} color={m.mine ? 'primary' : undefined}>
+                            <Chat.Header>{m.from} · {m.at}</Chat.Header>
+                            <Chat.Bubble>{m.text}</Chat.Bubble>
+                            <Chat.Footer>Delivered</Chat.Footer>
+                        </Chat.Root>
+                    ))}
+                </ChatLog.Content>
+                <ChatLog.JumpTrigger />
+            </ChatLog.Root>
         </div>
     );
 });
@@ -85,11 +90,24 @@ including for the default.
 `Chat.Avatar` is a slot, not a nested avatar anatomy: put zero's
 [`Avatar`](/zero/docs/components/avatar/), a bare `<img>`, or initials in it.
 
-### Transcript semantics are yours
+### The conversation around the rows
 
-The row carries no ARIA. A transcript that should announce new messages is a `role="log"`
-container the consumer writes *around* the rows, as in the example above; the row itself
-has nothing to say about it.
+`ChatLog` is the box the messages scroll in:
+
+- **It follows the conversation.** A new message, or one that is still being written, stays in view. When the
+  reader scrolls up it stops following, and what they read stays where it is, also when older messages are
+  put in above.
+- **`ChatLog.JumpTrigger`** shows up while it isn't following. It goes back to the newest message.
+- **Screen readers** hear new messages. The box is a tab stop, so the keyboard can scroll it.
+- **It needs a height:** put it in a grid or flex box with one, as above.
+
+`model:following` is `true` while it follows. Set it to `true` yourself to jump to the end, for example after
+the reader has sent something.
+
+For thousands of messages, render only the visible ones with
+[`createVirtualList`](/zero/docs/behaviors/#long-lists). For a scroll box of your own, `createStickToBottom()`
+from `@sigx/zero/behaviors` has the same rules: put its `viewportRef` on the box and its `contentRef` on the
+element with the rows, and use `following()` and `scrollToEnd()`.
 
 ## Anatomy
 
@@ -107,6 +125,14 @@ Every part carries `data-scope="chat"` and `data-part="<part>"`. Token hints: `r
 wire it to the **bubble's** fill — the row itself never paints. See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
+`ChatLog` is a scope of its own, `chat-log`:
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `div` | — | `focus-visible` | The scroll box: `role="log"`, `tabIndex=0`. Carries the variant axes. |
+| `content` | `div` | — | — | Holds the rows. Inside `root`. |
+| `jump-trigger` | `button` | `open` \| `closed` | `focus-visible`, `pressed`, `press-animating` | Hidden in `closed`, while following. Inside `root`. `asChild`. |
+
 ## Props
 
 ### `Chat.Root`
@@ -122,6 +148,30 @@ Chat has no `model`, no default-value prop and no change event: it has no state 
 ### `Chat.Avatar`, `Chat.Header`, `Chat.Bubble`, `Chat.Footer`
 
 `class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Each renders its part around the default slot.
+
+### `ChatLog.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | — | Accessible name of the log. |
+| `model:following` | `boolean` | — | Two-way binding: the log follows its end. |
+| `defaultFollowing` | `boolean` | `true` | Initial state when uncontrolled. |
+| `followingChange` | event `(following: boolean)` | — | Fires whenever it starts or stops following. |
+| `threshold` | `number` | `24` | This close to the end, in px, counts as at the end. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes. |
+
+### `ChatLog.Content`
+
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
+### `ChatLog.JumpTrigger`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | `'Jump to latest'` | The button's name, and its text without children. |
+| `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
+| `class` | `string` | — | Extra classes. |
 
 ## In the shipped design systems
 

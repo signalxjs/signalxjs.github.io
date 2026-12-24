@@ -59,6 +59,54 @@ A missing `src` resolves to `error`, and so does an `Avatar.Image` with no `src`
 fallback shows and the image is hidden. Changing `src` later puts the avatar back into
 `loading` (or `error`, if the new value is empty) until the new image settles.
 
+### Without the flash of initials
+
+```tsx
+<Avatar.Fallback delay={300}>AE</Avatar.Fallback>
+```
+
+An image that loads fast shows the initials for a moment first. With `delay` the fallback waits that many
+milliseconds, and isn't rendered on the server.
+
+### Square or rounded
+
+```tsx
+<Avatar.Root axes={{ shape: 'square' }}>…</Avatar.Root>
+```
+
+zero-basic and zero-daisyui both have a `shape` axis on avatar: `circle`, `square` or `rounded`. It is their
+own [axis](/zero/docs/variant-axes/), not zero's, so another design system may not have it.
+
+### Several people
+
+```tsx
+import { component } from 'sigx';
+import { Avatar } from '@sigx/zero/avatar';
+import { AvatarGroup } from '@sigx/zero/avatar-group';
+
+const people = [
+    { name: 'Ada Lovelace', initials: 'AL' },
+    { name: 'Grace Hopper', initials: 'GH' },
+    { name: 'Alan Turing', initials: 'AT' },
+    { name: 'Edsger Dijkstra', initials: 'ED' },
+];
+
+const Members = component(() => () => (
+    <AvatarGroup.Root label="Project members" size="sm">
+        {people.slice(0, 2).map((p) => (
+            <Avatar.Root key={p.name} title={p.name}>
+                <Avatar.Fallback>{p.initials}</Avatar.Fallback>
+            </Avatar.Root>
+        ))}
+        <AvatarGroup.Overflow count={people.length - 2} />
+    </AvatarGroup.Root>
+));
+```
+
+`AvatarGroup` stacks avatars. You decide how many to show and pass the rest as `count`: it shows "+2", and
+screen readers hear "2 more". With a `count` of 0 it renders nothing. The group's `size` counts for the
+avatars inside, unless one has its own.
+
 ### Rendering the image as your own element
 
 ```tsx
@@ -95,6 +143,8 @@ accessible representation, so the image is `aria-hidden` in `loading` and `error
 otherwise assistive technology would announce the initials *and* the alt. See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
+`AvatarGroup` is a scope of its own, `avatar-group`, with the parts `root` (`role="group"`) and `overflow`.
+
 ## Props
 
 ### `Avatar.Root`
@@ -119,8 +169,26 @@ is how the app observes it.
 
 ### `Avatar.Fallback`
 
-`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Renders the `fallback` part around its children — initials, an icon, a
-placeholder.
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `delay` | `number` | — | Wait this many milliseconds before rendering the fallback. |
+| `class` | `string` | — | Extra classes. |
+
+### `AvatarGroup.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `label` | `string` | — | Accessible name of the group. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes. |
+
+### `AvatarGroup.Overflow`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `count` | `number` | required | How many avatars are left out. |
+| `label` | `string` | `"n more"` | What screen readers hear instead of "+n". |
+| `class` | `string` | — | Extra classes. |
 
 ## In the shipped design systems
 

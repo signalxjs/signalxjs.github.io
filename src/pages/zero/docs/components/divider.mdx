@@ -19,8 +19,7 @@ be moved, and this one cannot.</p>
 import { Divider } from '@sigx/zero/divider';
 ```
 
-`Divider` is a compound with a single member, `Divider.Root`; `<Divider>` is also callable
-directly. It is also re-exported from the `@sigx/zero` root, together with
+`Divider` is a compound: `Divider.Root` and `Divider.Label`; `<Divider>` is the root too. It is also re-exported from the `@sigx/zero` root, together with
 `dividerAnatomy`.
 
 ## Usage
@@ -43,8 +42,7 @@ const Toolbar = component(({ signal }) => {
 });
 ```
 
-There is no `model` and no children: a divider is a rule, and the only thing that varies
-about it is which way it runs.
+There is no `model`: a divider is a line between things.
 
 ### Vertical
 
@@ -56,12 +54,18 @@ about it is which way it runs.
 `aria-orientation="vertical"` only for `vertical` — horizontal is the role's own default,
 and restating a default is how two sources of truth start.
 
-### A captioned section break
+### With words on it
 
-A divider with words in the middle of it is a layout pattern, not a separator: the ARIA
-role has no text alternative, so Divider has no label part. Write the caption as your own
-element and put a divider on either side of it, or style the text with the design system's
-typography and skip the separator role altogether.
+```tsx
+<Divider.Root><Divider.Label>or continue with</Divider.Label></Divider.Root>
+<Divider.Root><Divider.Label placement="start">Billing</Divider.Label></Divider.Root>
+```
+
+The label is the divider's name for screen readers. It sits in the middle, or at the `start` or `end`.
+
+### Only for the eye
+
+`<Divider.Root decorative />` draws the same line, and screen readers don't hear of it.
 
 ### Inside a card
 
@@ -81,9 +85,10 @@ either side is distinct, and the reader is not stopped on it because it is not f
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | — | `role="separator"`, `data-orientation`, `aria-orientation` (vertical only). Carries the variant axes. |
+| `root` | `div` | — | — | `role="separator"`, `data-orientation`, `aria-orientation` (vertical only), named by the label. `role="none"` when `decorative`. Carries the variant axes. |
+| `label` | `span` | — | — | Optional. `data-placement`: `start` \| `end`, absent in the middle. Inside `root`. |
 
-One part, no states, no flags. The scope declares `orientation`, so every rule a design
+No states, no flags. The scope declares `orientation`, so every rule a design
 system writes for it can narrow on `[data-orientation="vertical"]`. The root is not focusable
 and has no `tabindex` — a separator that can be moved is a different widget. See
 [The anatomy contract](/zero/docs/anatomy-contract/).
@@ -98,12 +103,17 @@ This is the standalone divider. A [`Menu`](/zero/docs/components/menu/) has its 
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Which way the rule runs; rendered as `data-orientation`, and as `aria-orientation` when vertical. |
+| `decorative` | `boolean` | `false` | Only a line for the eye: `role="none"`, no name. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes. |
 | `aria-*` / `data-*` / `id` / `title` | HTML attributes | — | Forwarded. `role` is refused — the divider is the `separator`. |
 
-Divider has no children and no `asChild`: there is nothing to put inside a rule, and the
-`div` with its role is the whole element.
+### `Divider.Label`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `placement` | `'start' \| 'end'` | the middle | Where on the line the words sit. |
+| `class` | `string` | — | Extra classes. |
 
 ## In the shipped design systems
 
