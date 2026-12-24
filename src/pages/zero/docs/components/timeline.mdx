@@ -20,7 +20,7 @@ import { Timeline } from '@sigx/zero/timeline';
 ```
 
 `Timeline` is a compound: `Timeline.Root`, `Timeline.Item`, `Timeline.Marker`,
-`Timeline.Connector`, `Timeline.Content`. It is also re-exported from the `@sigx/zero`
+`Timeline.Connector`, `Timeline.Content`, `Timeline.Title`, `Timeline.Description`. It is also re-exported from the `@sigx/zero`
 root, together with `timelineAnatomy` and `useTimelineContext`. The `TimelinePlacement`
 type (`'start' | 'end'`) is exported alongside `TimelineRootProps`, `TimelinePartProps`
 and `TimelineContentProps`.
@@ -45,7 +45,8 @@ const Releases = component(({ signal }) => {
                 <Timeline.Item>
                     <Timeline.Marker />
                     <Timeline.Content>
-                        <strong>{event.version}</strong> {event.note}
+                        <Timeline.Title>{event.version}</Timeline.Title>
+                        <Timeline.Description>{event.note}</Timeline.Description>
                     </Timeline.Content>
                     {i < state.events.length - 1 && <Timeline.Connector />}
                 </Timeline.Item>
@@ -59,6 +60,17 @@ Timeline takes no `model`: the events are content. Each `Timeline.Item` is one e
 `Marker` (the dot or icon on the axis), a `Content` box, and a `Connector` (the line
 segment from this item's marker toward the next). Leave the connector off the last item.
 
+`Title` and `Description` are optional and render a `<div>`. When the events belong in the page's outline,
+make the title a heading: `<Timeline.Title asChild>{(p) => <h3 {...p}>v2.0</h3>}</Timeline.Title>`.
+
+### One event in another colour
+
+```tsx
+<Timeline.Marker color="error" />
+```
+
+A marker's own `color` wins over the root's.
+
 ### Horizontal timeline
 
 ```tsx
@@ -69,7 +81,8 @@ segment from this item's marker toward the next). Leave the connector off the la
 
 The default is `vertical` — a feed of events grows downward; the horizontal process strip
 is the variation. `orientation` renders as `data-orientation` on the root, every item, every
-connector and every content box. Descendants read it from `useTimelineContext`.
+connector and every content box. Descendants read it from `useTimelineContext`. A strip that doesn't fit
+scrolls sideways inside its own box.
 
 ### Alternating sides
 
@@ -99,9 +112,11 @@ anything a reader needs inside `Content`.
 |---|---|---|---|---|
 | `root` | `ul` | — | — | Carries the variant axes and `data-orientation`. |
 | `item` | `li` | — | — | One event. Carries `data-orientation`. Inside `root`. |
-| `marker` | `div` | — | — | `aria-hidden="true"`. The dot / icon on the axis. Inside `item`. |
+| `marker` | `div` | — | — | `aria-hidden="true"`. The dot / icon on the axis. Can carry its own `color`. Inside `item`. |
 | `connector` | `div` | — | — | `aria-hidden="true"`. Carries `data-orientation`. Inside `item`. |
 | `content` | `div` | — | — | `data-placement`: `start` \| `end`. Carries `data-orientation`. Inside `item`. |
+| `title` | `div` | — | — | Optional. Inside `content`. `asChild`. |
+| `description` | `div` | — | — | Optional. Inside `content`. |
 
 Every part carries `data-scope="timeline"` and `data-part="<part>"`. Token hints: `root`
 and `marker` take `color` and `size`; `connector` takes `color`; `content` takes `color`,
@@ -122,10 +137,10 @@ default — so the contrast audit grades it on the non-text indicator floor. See
 Timeline has no `model`, no default-value prop and no change event: it has no state to
 bind. Every part also forwards `aria-*`, your own `data-*`, `id`, `title` and `role`.
 
-### `Timeline.Item`, `Timeline.Marker`
+### `Timeline.Item`, `Timeline.Marker`, `Timeline.Title`, `Timeline.Description`
 
-`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Each renders its part around the default slot; `Item` mirrors the root's
-`data-orientation`.
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+`Timeline.Marker` also takes `color`, and `Timeline.Title` `asChild`.
 
 ### `Timeline.Connector`
 

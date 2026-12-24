@@ -73,6 +73,20 @@ Leave the model off and the state lives inside the component, seeded by `default
 Without `Alert.Close` and without a model nothing ever closes the alert, and that is fine:
 the model exists so that dismissal has somewhere to live, not because every alert needs it.
 
+### An alert that can wait
+
+```tsx
+<Alert.Root live="polite" color="success"><Alert.Title>Saved</Alert.Title></Alert.Root>
+```
+
+An alert interrupts what a screen reader is saying. For a message that isn't urgent, `live="polite"` makes it
+`role="status"`, which waits its turn.
+
+### Where the focus goes
+
+When the user closes an alert with its button, the focus moves to what comes before the alert.
+`finalFocus={() => element}` sends it somewhere else.
+
 ### Announcement
 
 `role="alert"` is the line between this component and a [`Card`](/zero/docs/components/card/):
@@ -96,7 +110,7 @@ With `asChild` the default slot receives the part's attribute bag; spread it so 
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | `open` \| `closed` | — | `role="alert"`. Carries the variant axes. Hidden in `closed` (`hiddenIn`). |
+| `root` | `div` | `open` \| `closed` | — | `role="alert"`, or `status` with `live="polite"`. Named by the title and described by the description. Carries the variant axes. Hidden in `closed` (`hiddenIn`). |
 | `icon` | `span` | — | — | `aria-hidden="true"`. Inside `root`. |
 | `title` | `div` | — | — | Inside `root`. |
 | `description` | `div` | — | — | Inside `root`. |
@@ -119,6 +133,8 @@ the text, and a glyph that announced itself would say it twice.
 | `model` | `boolean` | — | Two-way binding of the open state. |
 | `defaultOpen` | `boolean` | `true` | Initial state when uncontrolled. |
 | `openChange` | event `(open: boolean)` | — | Fires whenever the open state changes. |
+| `live` | `'assertive' \| 'polite'` | `'assertive'` | Interrupt the screen reader, or wait. |
+| `finalFocus` | `() => HTMLElement \| null` | what comes before the alert | Where the focus goes when the alert closes with the focus in it. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
 | `aria-*` / `data-*` / `id` / `title` | HTML attributes | — | Forwarded. `role` is refused — the root is the `alert`. |

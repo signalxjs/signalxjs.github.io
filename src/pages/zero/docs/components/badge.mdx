@@ -8,8 +8,8 @@ order: 503
 
 # Badge
 
-<p class="lede">A small standing label: a count, a status, a tag. One part on a `<span>`,
-with no state and no behavior. It exists for the same reason
+<p class="lede">A small standing label: a count, a status, a tag. A `<span>` with no behavior, and
+a dot in it if you want one. It exists for the same reason
 [`Button`](/zero/docs/components/button/) does — the variant axes have to land on something a
 design system can select, and at badge scale the fill *is* the component.</p>
 
@@ -19,8 +19,7 @@ design system can select, and at badge scale the fill *is* the component.</p>
 import { Badge } from '@sigx/zero/badge';
 ```
 
-`Badge` is a compound with a single member, `Badge.Root`; `<Badge>` is also callable
-directly. It is also re-exported from the `@sigx/zero` root, together with `badgeAnatomy`.
+`Badge` is a compound: `Badge.Root` and `Badge.Dot`; `<Badge>` is the root too. It is also re-exported from the `@sigx/zero` root, together with `badgeAnatomy`.
 
 ## Usage
 
@@ -47,6 +46,16 @@ from the [variant axes](/zero/docs/variant-axes/), and the text is the children.
 ```tsx
 <Badge.Root color="error" size="xs">{unread}</Badge.Root>
 ```
+
+### With a status dot
+
+```tsx
+<Badge.Root><Badge.Dot color="success" running />Deploying</Badge.Root>
+<Badge.Root color="error"><Badge.Dot />Failed</Badge.Root>
+```
+
+`Badge.Dot` takes a `color` of its own; without one it follows the badge. `running` marks work that is going
+on, and the design system makes the dot pulse. The dot is `aria-hidden`, so say the status in the text.
 
 ### As a link or a button
 
@@ -81,8 +90,9 @@ design system of your own can add them. See [Variant axes](/zero/docs/variant-ax
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
 | `root` | `span` | — | — | Carries the variant axes and renders the text. `asChild`. |
+| `dot` | `span` | `running` (absent at rest) | — | Optional, `aria-hidden`. Can carry its own `color`. Inside `root`. |
 
-One element, and that is the whole point. There is no chrome to separate from content, so
+There is no chrome to separate from content, so
 `root` both carries the axes and renders the text — the carrier is the text-bearing part.
 That makes badge the one content-tier scope whose colour contrast a one-element probe can
 measure directly, which is why it is the scope that wires its own `variant` vocabulary in
@@ -96,6 +106,14 @@ measure directly, which is why it is the scope that wires its own `variant` voca
 |---|---|---|---|
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
+| `class` | `string` | — | Extra classes. |
+
+### `Badge.Dot`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `running` | `boolean` | `false` | Work is going on; renders `data-state="running"`. |
+| `color` | design-system vocabulary | the badge's | The dot's colour. |
 | `class` | `string` | — | Extra classes. |
 
 An `asChild` badge that renders a `<button>` or an `<a>` gets that element's own

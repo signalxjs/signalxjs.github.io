@@ -1,0 +1,102 @@
+---
+title: "Empty State"
+description: "The @sigx/zero EmptyState component — what stands where the content would be when a list is empty, a request failed or the user is offline."
+layout: docs
+category: ["Components", "Content"]
+order: 517
+---
+
+# Empty State
+
+<p class="lede">What the user sees where the content would be: an empty list, a failed request, no
+connection. An icon, a title, a sentence, and the way out.</p>
+
+## Import
+
+```tsx
+import { EmptyState } from '@sigx/zero/empty-state';
+```
+
+`EmptyState` is a compound: `EmptyState.Root`, `EmptyState.Icon`, `EmptyState.Title`,
+`EmptyState.Description`, `EmptyState.Actions`. It is also re-exported from the `@sigx/zero` root, together
+with `emptyStateAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Button } from '@sigx/zero/button';
+import { EmptyState } from '@sigx/zero/empty-state';
+
+const Projects = component(({ signal }) => {
+    const state = signal({ projects: [] as string[] });
+
+    return () => state.projects.length > 0 ? (
+        <ul>{state.projects.map((name) => <li key={name}>{name}</li>)}</ul>
+    ) : (
+        <EmptyState.Root>
+            <EmptyState.Icon>★</EmptyState.Icon>
+            <EmptyState.Title>No projects yet</EmptyState.Title>
+            <EmptyState.Description>Projects you make show up here.</EmptyState.Description>
+            <EmptyState.Actions>
+                <Button.Root color="primary" onClick={() => { state.projects = ['First project']; }}>
+                    New project
+                </Button.Root>
+            </EmptyState.Actions>
+        </EmptyState.Root>
+    );
+});
+```
+
+It has no state of its own: you decide when to show it. Every part is optional.
+
+### When something went wrong
+
+```tsx
+<EmptyState.Root color="error" role="status">
+    <EmptyState.Title asChild>{(p) => <h2 {...p}>Could not load your projects</h2>}</EmptyState.Title>
+    <EmptyState.Description>The server did not answer. Your work is saved.</EmptyState.Description>
+    <EmptyState.Actions><Button.Root onClick={retry}>Try again</Button.Root></EmptyState.Actions>
+</EmptyState.Root>
+```
+
+- `color` sets the tone: `error` for a failure, `warning` for no connection.
+- `role="status"` makes screen readers read it out when it appears. An empty list doesn't need that.
+- The title is a `<div>`. With `asChild` it becomes the heading your page needs.
+
+## Anatomy
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `div` | — | — | Carries the variant axes. |
+| `icon` | `span` | — | — | `aria-hidden`. Inside `root`. |
+| `title` | `div` | — | — | Inside `root`. `asChild`. |
+| `description` | `div` | — | — | Inside `root`. |
+| `actions` | `div` | — | — | A row for your buttons. Inside `root`. |
+
+Every part carries `data-scope="empty-state"` and `data-part="<part>"`. See
+[The anatomy contract](/zero/docs/anatomy-contract/).
+
+## Props
+
+### `EmptyState.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes. |
+
+### `EmptyState.Icon`, `EmptyState.Title`, `EmptyState.Description`, `EmptyState.Actions`
+
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+`EmptyState.Title` also takes `asChild`.
+
+## In the shipped design systems
+
+zero-basic and zero-daisyui both have `color` (the eight recommended roles) and `size` (`xs`–`xl`) here, and no
+`variant` or `mods`.
+
+## Related
+
+[Alert](/zero/docs/components/alert/) for a message beside the content,
+[Skeleton](/zero/docs/components/skeleton/) for content that is on its way.
