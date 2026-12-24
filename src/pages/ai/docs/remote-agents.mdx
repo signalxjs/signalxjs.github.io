@@ -22,7 +22,7 @@ Each session has an owner. `sessionOf` is the only way to get one, and it checks
 
 ```ts
 // src/agent/sessions.ts
-import { allowReadOnly, modelAgent } from '@sigx/ai-agent';
+import { allowReadOnly, denyTools, firstMatch, modelAgent } from '@sigx/ai-agent';
 import { serveSession, type ServedSession } from '@sigx/ai-agent/wire';
 import { model, tools } from './tools';
 
@@ -30,7 +30,9 @@ const agent = modelAgent({ model, tools });
 const open = new Map<string, { owner: string; served: ServedSession }>();
 
 export async function openSession(owner: string): Promise<string> {
-    const session = await agent.session({ policy: allowReadOnly });
+    const session = await agent.session({
+        policy: firstMatch(denyTools(['delete_incident']), allowReadOnly),
+    });
     const served = serveSession(session, {
         agentId: agent.id,
         capabilities: agent.capabilities,
@@ -135,7 +137,11 @@ authorize: (command) =>
     command.type !== 'configure' || Object.keys(command.patch).every((key) => key === 'model'),
 ```
 
-What the agent may do at all belongs in the session's [policy](/ai/docs/agent-permissions/) on the server. Don't let the browser choose its folder or its tools either.
+**The visitor answers the agent's questions.** So they can say yes to every tool that your policy leaves open. In the example, that is each tool that isn't marked as read-only, except `delete_incident`.
+
+- Refuse what a visitor must not run with `denyTools`, or don't give the agent that tool.
+- Check in `execute` if this person may do it. The policy doesn't know who said yes.
+- Don't let the browser choose the agent's folder or its tools.
 
 ## When the connection breaks
 
