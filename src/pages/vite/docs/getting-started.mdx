@@ -26,8 +26,8 @@ Vite's dev server and production build so you get:
   SignalX runtime in both dev and build by excluding **all** `@sigx/*` packages
   from `optimizeDeps` and unifying them in the SSR graph (`ssr.noExternal`), so
   signal mutations always re-render after hydration.
-- **Optimized production builds** — runtime packages are deduped and forced into
-  a single chunk to keep that singleton guarantee.
+- **One runtime in production builds** — runtime packages are deduped, so the
+  singleton guarantee holds there too.
 
 The plugin is the heart of the package. A separate `@sigx/vite/lib` subpath
 provides a helper for building `@sigx/*` libraries, and a `sigx-types` CLI
@@ -112,6 +112,37 @@ Run `vite` and edit `Counter` — the button re-renders in place while its
 `count` value survives the reload. Because the file contains a `component(`
 usage in serve mode, the plugin automatically injects the HMR runtime; you do
 not import anything HMR-related yourself.
+
+## The runtime in a file of its own
+
+The bundler decides which file the SignalX runtime goes to. In a single-page app
+that is usually the main script, so browsers load the runtime again after each
+release of your app. To keep it in a file that they can cache between releases,
+name a chunk for it:
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import sigx from '@sigx/vite';
+
+export default defineConfig({
+    plugins: [sigx()],
+    build: {
+        rollupOptions: {
+            output: {
+                manualChunks: (id) =>
+                    /[\\/]node_modules[\\/](sigx|@sigx)[\\/]/.test(id) ? 'sigx' : undefined,
+            },
+        },
+    },
+});
+```
+
+Don't do this in an app with [islands](/server/packages/ssr-islands/overview) or
+[resume](/server/packages/resume/overview): its pages would run the whole runtime
+when they open.
+
+Up to `@sigx/vite` 1.1.4, the plugin made such a `sigx` chunk in every build.
 
 ## Next Steps
 
