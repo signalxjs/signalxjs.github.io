@@ -1,6 +1,6 @@
 ---
 title: "Tree View"
-description: "The @sigx/zero TreeView component — the APG tree pattern with a selected-value model and a model:expandedValues named model, walking visible nodes with the arrow keys and keeping collapsed subtrees mounted but hidden."
+description: "The @sigx/zero TreeView component — the APG tree pattern with models for the selected, open and checked nodes, walking visible nodes with the arrow keys and keeping collapsed subtrees mounted but hidden."
 layout: docs
 category: ["Components", "Navigation"]
 order: 405
@@ -9,9 +9,9 @@ order: 405
 # Tree View
 
 <p class="lede">The WAI-ARIA tree pattern: a `role="tree"` of `treeitem` nodes, leaves as
-items and branches wrapping a `role="group"` subtree. Selection and expansion are separate
-acts on separate models — the unnamed `model` is the selected value, `model:expandedValues`
-the set of open branches — and the keyboard walks only the nodes that are visible.</p>
+items and branches wrapping a `role="group"` subtree. The selected node, the open branches and the
+checked nodes are three models of their own. One node can be selected, or several, and the keyboard
+walks only the nodes that are visible.</p>
 
 ## Import
 
@@ -21,7 +21,7 @@ import { TreeView } from '@sigx/zero/tree-view';
 
 `TreeView` is a compound: `TreeView.Root`, `TreeView.Label`, `TreeView.Tree`,
 `TreeView.Item`, `TreeView.Branch`, `TreeView.BranchTrigger`, `TreeView.BranchIndicator`,
-`TreeView.BranchContent`. It is also re-exported from the `@sigx/zero` root, together with
+`TreeView.BranchContent`, `TreeView.NodeCheckbox`. It is also re-exported from the `@sigx/zero` root, together with
 `treeViewAnatomy`, `useTreeViewContext` and `useTreeBranchContext`.
 
 ## Usage
@@ -66,10 +66,79 @@ Branches nest to any depth — a `Branch` inside a `BranchContent` is a level de
 
 ### Selecting a branch
 
-A branch is a `treeitem` too: Enter or Space on a focused branch selects it, exactly as on a
-leaf, and its `branch` and `branch-trigger` parts carry `data-selected`. Clicking the
-trigger row *toggles* expansion without selecting — pointer and keyboard both keep the two
-acts apart.
+A branch can be selected like a leaf. Enter or Space on a focused branch selects it and leaves it open
+or closed. A click on its row selects it **and** opens or closes it.
+
+With `expandOnClick={false}` a click on the row only selects, and a click on the `BranchIndicator` only
+opens or closes. That fits a file tree where selecting a folder shows it beside the tree.
+
+### Selecting several nodes
+
+```tsx
+const state = signal({ selected: ['a.txt'] });
+
+<TreeView.Root multiple model={() => state.selected}>…</TreeView.Root>
+```
+
+With `multiple` the model is a `string[]`. It works as in a file manager:
+
+- A click selects one node, Ctrl/Cmd+click adds or removes one, Shift+click selects everything from the
+  last selected node to this one.
+- Space adds or removes the focused node. Shift+ArrowDown / ArrowUp extends the selection, and
+  Ctrl/Cmd+A adds every visible node.
+
+A range covers the visible nodes only. No click or key selects a disabled node.
+
+### Checkboxes
+
+```tsx
+import { component } from 'sigx';
+import { TreeView } from '@sigx/zero/tree-view';
+
+const Permissions = component(({ signal }) => {
+    const state = signal({ checked: ['read'] });
+
+    return () => (
+        <TreeView.Root model:checkedValues={() => state.checked} defaultExpandedValues={['docs']}>
+            <TreeView.Label>Permissions</TreeView.Label>
+            <TreeView.Tree>
+                <TreeView.Branch value="docs">
+                    <TreeView.BranchTrigger>
+                        <TreeView.BranchIndicator />
+                        <TreeView.NodeCheckbox />
+                        Documents
+                    </TreeView.BranchTrigger>
+                    <TreeView.BranchContent>
+                        <TreeView.Item value="read"><TreeView.NodeCheckbox />Read</TreeView.Item>
+                        <TreeView.Item value="write"><TreeView.NodeCheckbox />Write</TreeView.Item>
+                    </TreeView.BranchContent>
+                </TreeView.Branch>
+            </TreeView.Tree>
+        </TreeView.Root>
+    );
+});
+```
+
+The model holds the checked **leaves**. A branch has no value of its own in it: it is checked when every
+enabled leaf below it is, and half checked when only some are. Checking a branch checks all of them. A
+disabled leaf keeps what it has.
+
+- Space checks the focused node. A click on the `NodeCheckbox` checks it and does nothing else.
+- Without a selection of its own (`model`, `defaultValue` or `multiple`), a click on a leaf's row checks
+  it too.
+- `checkable` does it without a model. `defaultCheckedValues` and `checkedValuesChange` are there as well.
+- A branch's state comes from the leaves that are rendered. In server-rendered HTML a branch is
+  unchecked until the tree has mounted.
+
+### Loading a branch when it opens
+
+```tsx
+<TreeView.Branch value="src" loading={state.loading}>…</TreeView.Branch>
+```
+
+`loading` marks a branch whose children are on their way: `aria-busy` on the branch, and
+`data-state="loading"` on its indicator and, while open, on its content. Load the children from
+`expandedValuesChange`.
 
 ### Rendering a node as your own element
 
@@ -92,8 +161,9 @@ bag, and spreading it puts the role, `tabIndex`, ARIA and keyboard wiring on you
 | `item` | `div` | — | `selected`, `disabled`, `focus-visible`, `pressed`, `press-animating` | A leaf: `role="treeitem"`, `aria-selected`, `aria-level`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). `asChild`. |
 | `branch` | `div` | `open` \| `closed` | `selected`, `disabled` | The branch `treeitem` element: `aria-expanded`, `aria-selected`, `aria-level`; owns focus. |
 | `branch-trigger` | `div` | `open` \| `closed` | `selected`, `disabled`, `focus-visible`, `pressed`, `press-animating` | The clickable row; mirrors the branch's state and focus. `asChild`. |
-| `branch-indicator` | `span` | `open` \| `closed` | — | `aria-hidden` glyph, default `›`. Inside `branch-trigger`. |
-| `branch-content` | `div` | `open` \| `closed` | — | `role="group"` holding the subtree. Hidden in `closed` (`hiddenIn`). |
+| `branch-indicator` | `span` | `open` \| `closed` \| `loading` | — | `aria-hidden` glyph, default `›`. Inside `branch-trigger`. |
+| `node-checkbox` | `span` | `checked` \| `unchecked` \| `indeterminate` | `disabled` | `aria-hidden` box; the node's `aria-checked` carries the state. Inside an `item` or a `branch-trigger`. |
+| `branch-content` | `div` | `open` \| `closed` \| `loading` | — | `role="group"` holding the subtree. Hidden in `closed` (`hiddenIn`). |
 
 Every part carries `data-scope="tree-view"` and `data-part="<part>"`. The **branch** is the
 `treeitem` element because it wraps its group — that is where `aria-expanded` and
@@ -114,17 +184,23 @@ their registration and simply stop being visible to navigation — so
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `model` | `string` | — | Two-way binding of the selected node's `value`. |
-| `defaultValue` | `string` | — | Initial selection when uncontrolled. |
-| `valueChange` | event `(value: string)` | — | Fires whenever the selection changes. |
+| `model` | `string`; `string[]` under `multiple` | — | Two-way binding of the selected node's `value`, or of several. |
+| `defaultValue` | the model's type | `''`; `[]` under `multiple` | Initial selection when uncontrolled. |
+| `valueChange` | event, the model's type | — | Fires whenever the selection changes. |
+| `multiple` | `boolean` | `false` | More than one node can be selected. |
 | `model:expandedValues` | `string[]` | — | Two-way binding of the open branches' values. |
 | `defaultExpandedValues` | `string[]` | `[]` | Initial open branches when uncontrolled. |
 | `expandedValuesChange` | event `(values: string[])` | — | Fires whenever a branch opens or closes. |
+| `expandOnClick` | `boolean` | `true` | A click on a branch's row opens or closes it as well as selecting it. |
+| `model:checkedValues` | `string[]` | — | Two-way binding of the checked leaves; makes the tree checkable. |
+| `defaultCheckedValues` | `string[]` | `[]` | Initially checked leaves when uncontrolled; makes the tree checkable. |
+| `checkedValuesChange` | event `(values: string[])` | — | Fires whenever a check changes. |
+| `checkable` | `boolean` | `false` | Checkable without `checkedValues`. |
 | `disabled` | `boolean` | `false` | Disables every node; renders `data-disabled`. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
 
-### `TreeView.Label`, `TreeView.Tree`, `TreeView.BranchIndicator`, `TreeView.BranchContent`
+### `TreeView.Label`, `TreeView.Tree`, `TreeView.BranchIndicator`, `TreeView.BranchContent`, `TreeView.NodeCheckbox`
 
 `class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). The indicator's default slot replaces the `›` glyph.
 
@@ -132,7 +208,7 @@ their registration and simply stop being visible to navigation — so
 
 | Prop | Type | Default | Description |
 |---|---|---|---|
-| `value` | `string` | required | The value this leaf selects. |
+| `value` | `string` | required | The value this leaf selects. Not `''`, except under `multiple`. |
 | `disabled` | `boolean` | `false` | Skipped by roving focus; renders `data-disabled`, `aria-disabled`. |
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
@@ -142,6 +218,7 @@ their registration and simply stop being visible to navigation — so
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `value` | `string` | required | The branch's value — selectable, and the key in `expandedValues`. |
+| `loading` | `boolean` | `false` | The children are being fetched. |
 | `disabled` | `boolean` | `false` | Skipped by roving focus; renders `data-disabled`, `aria-disabled`. |
 | `class` | `string` | — | Extra classes. |
 
@@ -160,14 +237,31 @@ their registration and simply stop being visible to navigation — so
 | Home / End | First / last visible enabled node. |
 | ArrowRight (ArrowLeft under RTL) | On a closed branch, expand it; on an open branch, move focus to its first enabled child. |
 | ArrowLeft (ArrowRight under RTL) | On an open branch, collapse it; otherwise move focus to the parent branch. |
+| `*` | Open every branch at the focused node's level. |
 | Enter / Space | Select the focused node — expansion is unchanged. |
-| Printable characters | Typeahead to the next visible node whose accessible text starts with the typed prefix. |
+| Printable characters | [Typeahead](/zero/docs/behaviors/#typeahead) to the next visible node whose accessible text starts with the typed prefix. |
+
+In a checkable tree Space checks the node instead, and Enter selects it (or checks a leaf when the tree
+has no selection).
+
+With `multiple`:
+
+| Key | Action |
+|---|---|
+| Space | Add or remove the focused node (in a checkable tree, check it). |
+| Shift+ArrowDown / Shift+ArrowUp | Move focus and select the range up to there. |
+| Shift+Space | Select the range up to the focused node. |
+| Ctrl/Cmd+Shift+Home / End | Select the range up to the first / last visible node. |
+| Ctrl/Cmd+A | Add every visible enabled node. |
+| Enter | Select the focused node alone. |
+
+A click can put the focus on a disabled node. The arrow keys, Home / End and typeahead still work from
+there. It can't be selected, checked, opened or closed.
 
 One tab stop: the selected node while it is visible and enabled, otherwise the first visible
 enabled node — a selection hidden under a collapsed branch never leaves the tree unreachable.
 Typeahead matches a branch by the visible text of its trigger row, skipping `aria-hidden`
-decoration, so the default `›` indicator never shadows the label the user reads. Selection is
-single.
+decoration, so the default `›` indicator never shadows the label the user reads.
 
 ## In the shipped design systems
 
