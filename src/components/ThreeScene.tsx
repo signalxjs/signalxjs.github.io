@@ -3,8 +3,28 @@
  * because it imports three.js, which loads only when the demo is on screen.
  */
 import { component, onMounted, onUnmounted, signal } from 'sigx';
-import { Canvas, objectRef, useFrame, type CanvasApi } from '@sigx/three';
+import { Canvas, objectRef, useFrame, useThree, type CanvasApi } from '@sigx/three';
 import type { Mesh } from 'three';
+
+// three 0.1.1: remove this, three#42 is fixed there. Until then clicks miss
+// after the page has scrolled.
+const ScrollFix = component(() => {
+    const { canvas, size } = useThree();
+    const measure = () => {
+        const rect = canvas!.getBoundingClientRect();
+        size.top = rect.top;
+        size.left = rect.left;
+    };
+    onMounted(() => {
+        window.addEventListener('pointermove', measure, true);
+        window.addEventListener('pointerdown', measure, true);
+    });
+    onUnmounted(() => {
+        window.removeEventListener('pointermove', measure, true);
+        window.removeEventListener('pointerdown', measure, true);
+    });
+    return () => null;
+});
 
 const ThreeScene = component(() => {
     const hits = signal(0);
@@ -48,6 +68,7 @@ const ThreeScene = component(() => {
         <div ref={(el: HTMLElement | null) => { box = el; }} class="flex h-full flex-col">
             <div class="min-h-0 flex-1">
                 <Canvas ref={(value) => { api = value; }} camera={{ position: [0, 0, 4] }}>
+                    <ScrollFix />
                     <ambientLight intensity={0.6} />
                     <directionalLight position={[3, 4, 5]} intensity={2} />
                     <Cube />
