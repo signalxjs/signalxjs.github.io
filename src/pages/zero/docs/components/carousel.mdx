@@ -1,6 +1,6 @@
 ---
 title: "Carousel"
-description: "The @sigx/zero Carousel component — a scroll-snap viewport whose model is the active slide index, derived from real scroll by an IntersectionObserver and driven back by scrollIntoView, with APG carousel ARIA, clamping prev / next triggers and labelled indicator buttons."
+description: "The @sigx/zero Carousel component — a scroll-snap viewport whose model is the active slide index, derived from real scroll by an IntersectionObserver and scrolled when the app sets it, with APG carousel ARIA, clamping prev / next triggers and labelled indicator buttons."
 layout: docs
 category: ["Components", "Rich behavior"]
 order: 602
@@ -10,8 +10,8 @@ order: 602
 
 <p class="lede">A scroll-snap viewport with an active-index model. The scrolling *is* the
 mechanism: the viewport is a real overflow container, each item a snap stop, and the model
-is derived from where the user actually scrolled — then driven back by `scrollIntoView`
-when the app sets it. The root is a labelled `region` with
+is derived from where the user actually scrolled. When the app sets the model, the viewport scrolls
+to the slide. The root is a labelled `region` with
 `aria-roledescription="carousel"`, so `label` is required.</p>
 
 ## Import
@@ -70,6 +70,12 @@ setting the model never fights the user's finger. When the initial index is not 
 viewport jumps there instantly on mount; every later model change scrolls smoothly, unless
 `prefers-reduced-motion: reduce` asks for a jump.
 
+Only the viewport scrolls, never the page. A carousel further down can start on slide 3, or be driven from
+somewhere else, without moving the reader.
+
+Screen readers read a new slide out when it comes. For a carousel that moves by itself, turn that off with
+`aria-live="off"` on `Carousel.Viewport`.
+
 ### Labels
 
 ```tsx
@@ -87,17 +93,17 @@ Pass `label` on any of them to override.
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
 | `root` | `div` | — | — | `role="region"`, `aria-roledescription="carousel"`, `aria-label`. Carries the variant axes. |
-| `viewport` | `div` | — | — | The scroll container; `tabIndex=0`. Inside `root`. |
+| `viewport` | `div` | — | — | The scroll container; `tabIndex=0`, `aria-live="polite"`. Inside `root`. |
 | `item` | `div` | `active` \| `inactive` | — | `role="group"`, `aria-roledescription="slide"`, `aria-label`. Inside `viewport`. |
 | `prev-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Disabled on the first slide. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). |
 | `next-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Disabled on the last slide. |
 | `indicator-group` | `div` | — | — | Holds the dots. Inside `root`. |
-| `indicator` | `button` | `active` \| `inactive` | `disabled`, `focus-visible`, `pressed` | `aria-current="true"` when `active`. Inside `indicator-group`. |
+| `indicator` | `button` | `active` \| `inactive` | `focus-visible`, `pressed` | `aria-current="true"` when `active`. Inside `indicator-group`. |
 
 Every part carries `data-scope="carousel"` and `data-part="<part>"`. The viewport is a
 scrollable region, so it is a tab stop: focused, the platform's arrow keys scroll it — the
 swipe gesture's keyboard equivalent. The prev / next triggers *clamp* rather than wrap
-("1 of 5" after "5 of 5" reads as a bug) and disable at their bounds. The dots are plain
+("1 of 5" after "5 of 5" reads as a bug). At its end a trigger is `aria-disabled` and keeps the focus. The dots are plain
 labelled buttons, not tabs — no roving `tabindex`, every dot its own stop. The carousel is
 horizontal only: a vertical scroll-snap gallery is a scrolling page, not a carousel. See
 [The anatomy contract](/zero/docs/anatomy-contract/).

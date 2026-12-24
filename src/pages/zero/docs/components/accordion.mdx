@@ -21,7 +21,7 @@ import { Accordion } from '@sigx/zero/accordion';
 ```
 
 `Accordion` is a compound: `Accordion.Root`, `Accordion.Item`, `Accordion.Trigger`,
-`Accordion.Panel`. It is also re-exported from the `@sigx/zero` root, together with
+`Accordion.Panel`, `Accordion.Indicator`. It is also re-exported from the `@sigx/zero` root, together with
 `accordionAnatomy` and `useAccordionContext`.
 
 ## Usage
@@ -76,22 +76,45 @@ By default the open item can be closed again. `collapsible={false}` refuses to c
 open item — the trigger click is a no-op while it is the only one — which is the "exactly one
 section visible" layout.
 
+### A chevron
+
+```tsx
+<Accordion.Trigger>How long does shipping take?<Accordion.Indicator /></Accordion.Trigger>
+```
+
+`Accordion.Indicator` in the trigger is a mark that shows open or closed. The design system draws it. Put
+your own icon inside to replace it.
+
+### Beside each other
+
+`orientation="horizontal"` lays the items out in a row, and the left and right arrow keys move between
+them.
+
+### Many panels
+
+Each panel is a region that screen readers list, named by its trigger. When more than about six can be open
+at once, that list gets long: turn it off with `regions={false}`.
+
+### Opened by the browser
+
+When the browser opens an item itself, because the user searched the page or followed a `#link` into it,
+the model follows, and in single mode the other items close. A disabled item is closed again.
+
 ## Anatomy
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | — | The group container. Carries the variant axes. |
+| `root` | `div` | — | — | The group container; `data-orientation`. Carries the variant axes. |
 | `item` | `details` | `open` \| `closed` | `disabled` | The native `open` attribute is rendered from the model. Inside `root`. |
-| `trigger` | `summary` | `open` \| `closed` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-expanded`, `aria-controls` → its panel, `aria-disabled`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `item`. |
-| `panel` | `div` | `open` \| `closed` | — | Carries the id its trigger controls. Inside `item`. |
+| `trigger` | `summary` | `open` \| `closed` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-expanded`, `aria-controls` → its panel, `aria-disabled`, `data-orientation`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). Inside `item`. |
+| `indicator` | `span` | `open` \| `closed` | — | Optional mark, `aria-hidden`. Inside `trigger`. |
+| `panel` | `div` | `open` \| `closed` | — | `role="region"` unless `regions={false}`, named by its trigger. Carries its size, see [Animating the close](#animating-the-close). Inside `item`. |
 
 Every part carries `data-scope="accordion"` and `data-part="<part>"`. The root has no states —
 open-ness is per item, so a design system styles `item`, `trigger` and `panel` on their
 `open` / `closed` selectors and uses the root for the box (border, radius, dividers between
 items). A `<summary>` has no `disabled` attribute, so a disabled trigger announces through
-`aria-disabled="true"` and stays a tab stop; `disabled` on the root disables every item. A
-closed `<details>` hides everything after its summary, so a `closed` rule on the panel never
-paints. See [The anatomy contract](/zero/docs/anatomy-contract/).
+`aria-disabled="true"` and stays a tab stop; `disabled` on the root disables every item. See [The anatomy contract](/zero/docs/anatomy-contract/).
 
 ## Props
 
@@ -104,6 +127,9 @@ paints. See [The anatomy contract](/zero/docs/anatomy-contract/).
 | `valueChange` | event `(value: string[])` | — | Fires whenever the set of open items changes. |
 | `multiple` | `boolean` | `false` | Allow more than one item open at a time. |
 | `collapsible` | `boolean` | `true` | Whether the last open item may be closed. |
+| `orientation` | `'vertical' \| 'horizontal'` | `'vertical'` | The arrow keys' direction; rendered as `data-orientation`. |
+| `loop` | `boolean` | `true` | Arrow keys wrap from the last trigger to the first. |
+| `regions` | `boolean` | `true` | Panels are `role="region"`. |
 | `disabled` | `boolean` | `false` | Disables every item; each item and trigger renders `data-disabled`. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
@@ -116,23 +142,46 @@ paints. See [The anatomy contract](/zero/docs/anatomy-contract/).
 | `disabled` | `boolean` | `false` | Freezes this item; renders `data-disabled` on the item and its trigger. |
 | `class` | `string` | — | Extra classes on the `<details>`. |
 
-### `Accordion.Trigger`
+### `Accordion.Trigger`, `Accordion.Panel`, `Accordion.Indicator`
 
-`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Renders the `summary` part around its children.
-
-### `Accordion.Panel`
-
-`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). Renders the `panel` part around its children.
+`class` and the [forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through). The trigger
+and the panel take no `id`, because they point at each other's.
 
 ## Keyboard
 
 | Key | Action |
 |---|---|
 | Enter / Space | Toggle the focused item (native `<summary>` activation, routed through the model and the group rule). |
+| ArrowDown / ArrowUp (ArrowRight / ArrowLeft when horizontal) | Move focus to the next / previous enabled trigger. Opens nothing. |
+| Home / End | First / last enabled trigger. |
 | Tab / Shift+Tab | Move between triggers; an open panel's content follows its trigger. |
 
-Every trigger is an ordinary tab stop — a `<summary>` is focusable by itself, and the
-component adds no roving arrow keys.
+Every trigger is a tab stop of its own; the arrow keys are a shortcut beside that.
+
+## Animating the close
+
+For design systems. A closed `<details>` hides its content at once, so zero sets `data-state="closed"` first
+and keeps the element open until the panel's animation has ended. The panel carries its size as
+`--accordion-panel-height` and `--accordion-panel-width`, in px:
+
+```css
+@keyframes accordion-close {
+    from { block-size: var(--accordion-panel-height); }
+    to { block-size: 0; padding-block: 0; }
+}
+[data-scope="accordion"][data-part="panel"][data-state="closed"] {
+    box-sizing: border-box;
+    overflow: hidden;
+    animation: accordion-close 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-scope="accordion"][data-part="panel"][data-state="closed"] { animation: none; }
+}
+```
+
+Without an animation it closes at once. zero-basic and zero-daisyui both have one.
+[Collapsible](/zero/docs/components/collapsible/) works the same with `--collapsible-panel-height` and
+`--collapsible-panel-width`.
 
 ## In the shipped design systems
 

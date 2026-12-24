@@ -1,6 +1,6 @@
 ---
 title: "Pagination"
-description: "The @sigx/zero Pagination component — an options-driven page picker in a <nav> landmark that renders its own windowed item buttons, aria-hidden ellipses and prev / next triggers from count and the page model."
+description: "The @sigx/zero Pagination component — an options-driven page picker in a <nav> landmark that renders its own windowed item buttons or links, aria-hidden ellipses and prev / next triggers from count and the page model."
 layout: docs
 category: ["Components", "Navigation"]
 order: 403
@@ -11,8 +11,8 @@ order: 403
 <p class="lede">A page picker over a numbered range. Unlike the compound components, zero
 renders the row itself: the visible window derives from `count`, the page model and the
 windowing props, so a consumer could not compose what it cannot compute. The result is a
-`<nav>` landmark of ordinary buttons — the current page marked `aria-current="page"`, the
-ends bracketed by prev / next triggers that disable at the bounds.</p>
+`<nav>` landmark of ordinary buttons, or of links, with the current page marked
+`aria-current="page"` and prev / next triggers at the ends.</p>
 
 ## Import
 
@@ -63,6 +63,28 @@ elides. When the current page sits near an edge the sibling block *slides* inste
 shrinking, so page 1 of many shows as wide a row as page 5 and the triggers never move as
 the user walks.
 
+In a narrow container the row scrolls sideways instead of being cut off.
+
+### First and last
+
+```tsx
+<Pagination.Root count={40} withEdges model={() => state.page} />
+```
+
+`withEdges` adds a first-page and a last-page trigger, `«` and `»`, outside prev and next.
+
+### Pages with an address
+
+```tsx
+<Pagination.Root count={12} model={() => state.page} getPageHref={(n) => `/posts?page=${n}`} />
+```
+
+With `getPageHref` every page and trigger is an `<a href>`. Search engines can follow it, it can be opened
+in a new tab, and it works before the JavaScript has loaded.
+
+A plain click also moves the model. Zero never stops the click, so the browser follows the link, or a
+router that intercepts clicks on links takes it. A click with Ctrl or Cmd leaves the model alone.
+
 ### Labels
 
 ```tsx
@@ -78,7 +100,12 @@ the user walks.
 `label` names the `<nav>` landmark (default `"Pagination"`); `prevLabel` and `nextLabel`
 name the triggers (default `"Previous page"` / `"Next page"`). The triggers render the `‹`
 and `›` glyphs as content, but their accessible name always comes from `aria-label`, never
-from the glyph. Each item button is named `"Page n"`.
+from the glyph. `firstLabel` and `lastLabel` do the same for the edges. Each page button is named
+`"Page n"`; `pageLabel` replaces that:
+
+```tsx
+<Pagination.Root count={12} label="Seiten" pageLabel={(n) => `Seite ${n}`} model={() => state.page} />
+```
 
 ### Computing the row yourself
 
@@ -101,8 +128,13 @@ links or a test that asserts the window shape.
 | `root` | `nav` | — | `disabled` | `aria-label` from `label`. Carries the variant axes. |
 | `item` | `button` | `active` \| `inactive` | `disabled`, `focus-visible`, `pressed`, `press-animating` | One per visible page; `aria-current="page"` when `active`, `aria-label="Page n"`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). |
 | `ellipsis` | `span` | — | — | `aria-hidden` `…` where the window elides. Inside `root`. |
+| `first-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Goes to page 1. Carries the `«` glyph. Only with `withEdges`. |
 | `prev-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Steps back one page; disabled on page 1. Carries the `‹` glyph. |
 | `next-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Steps forward one page; disabled on the last page. Carries the `›` glyph. |
+| `last-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Goes to the last page. Carries the `»` glyph. Only with `withEdges`. |
+
+With `getPageHref` the buttons are `<a>` elements. A link that leads nowhere has no `href` and carries
+`role="link"` and `aria-disabled`.
 
 Every part carries `data-scope="pagination"` and `data-part="<part>"`. The current page is
 the activation state — the same `active` / `inactive` pair as breadcrumbs' current link and
@@ -125,6 +157,11 @@ so wrapper `<li>` elements would be elements no part could honestly claim. See
 | `label` | `string` | `'Pagination'` | Accessible name of the navigation landmark. |
 | `prevLabel` | `string` | `'Previous page'` | Accessible name of the previous-page trigger. |
 | `nextLabel` | `string` | `'Next page'` | Accessible name of the next-page trigger. |
+| `withEdges` | `boolean` | `false` | Render the first-page and last-page triggers. |
+| `firstLabel` | `string` | `'First page'` | Accessible name of the first-page trigger. |
+| `lastLabel` | `string` | `'Last page'` | Accessible name of the last-page trigger. |
+| `pageLabel` | `(n: number) => string` | `` (n) => `Page ${n}` `` | Accessible name of a page's button. |
+| `getPageHref` | `(page: number) => string` | — | Render links instead of buttons. |
 | `disabled` | `boolean` | `false` | Disables every button; renders `data-disabled` on the root and each button. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
@@ -135,6 +172,10 @@ so wrapper `<li>` elements would be elements no part could honestly claim. See
 |---|---|
 | Tab / Shift+Tab | Move between the triggers and every page button — each is its own tab stop. |
 | Enter / Space | Activate the focused button: select that page, or step with a trigger. |
+
+A trigger at its end, such as prev on page 1, is `aria-disabled` and stays in the tab order, so the press
+that reaches the end doesn't lose the focus. The focus also stays on a page's button when the window
+slides. `disabled` on the root takes every button out of the tab order.
 
 There is deliberately no roving `tabindex`. Roving is for composites where one widget owns
 many stops; here each page is a distinct, meaningful destination exactly like any other
@@ -151,7 +192,7 @@ system's `/register` import those props are therefore absent. See
 [Typed vocabulary](/zero/docs/typed-vocabulary/).
 
 The trigger glyphs are physical ink: `‹` points left whatever the reading direction. A
-recipe corrects that under RTL with `transform: scaleX(-1)` on the two trigger parts inside
+recipe corrects that under RTL with `transform: scaleX(-1)` on the trigger parts inside
 its `rtl` guard — the same treatment as every other pointing chevron in the shipped skins.
 
 ## Related

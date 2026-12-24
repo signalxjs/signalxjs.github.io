@@ -83,9 +83,18 @@ jump to the edges), the orientation decides which arrows, `rtl` flips the horizo
 and the caller decides what "move" means — Tabs selects on focus in automatic mode, Menu
 highlights, Select moves `aria-activedescendant`.
 
-`createTypeahead({ list, onMatch })` is first-character typeahead: printable keys accumulate
-in a one-second buffer and the first enabled item whose text starts with it, searching from
-after the current item, wins.
+### Typeahead
+
+Menu, Select and TreeView jump to an item when the user types its first letters:
+
+- Letters typed within a second of each other are one search. "sa" finds *Save*, "save a" finds *Save As*.
+- One letter goes to the next match after the current item. Typing it again after a second goes to the one
+  after that.
+- Space belongs to the search while one is running. Otherwise it activates the item.
+
+`createTypeahead({ list, onMatch })` does this for your own component. It returns the keydown handler,
+`(event, currentValue)`. Its `searching()` says whether a search is running: ask it before you let Space
+activate something.
 
 `createTreeController({ isExpanded })` is the hierarchical version TreeView uses. It
 *implements* the flat `ListController` interface with `items()` returning only the visible
