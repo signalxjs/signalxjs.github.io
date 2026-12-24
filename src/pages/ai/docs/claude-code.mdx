@@ -1,0 +1,93 @@
+---
+title: Claude Code
+description: "Run Claude Code from your code with @sigx/ai-agent-claude-code: install, permissions, settings and sub-agents"
+layout: docs
+category: Agent adapters
+order: 310
+---
+
+# Claude Code
+
+<p class="lede">`claudeCode()` runs Claude Code as an agent, through Anthropic's Claude Agent SDK.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API. The adapter is tested against recorded messages, not the real program.
+
+```bash
+pnpm add @sigx/ai @sigx/ai-agent @sigx/ai-agent-claude-code @anthropic-ai/claude-agent-sdk
+```
+
+The SDK brings Claude Code along, for Linux, macOS and Windows. It uses the sign-in Claude Code has on this machine, or `ANTHROPIC_API_KEY`.
+
+> If other people use your product, read Anthropic's [terms for sign-in and keys](https://code.claude.com/docs/en/legal-and-compliance) first. For such products, that means an API key.
+
+```ts
+import { allowReadOnly, firstMatch } from '@sigx/ai-agent';
+import { allowCategories, denyOutside } from '@sigx/ai-agent/coding';
+import { claudeCode } from '@sigx/ai-agent-claude-code';
+
+const agent = claudeCode();
+const session = await agent.session({
+    cwd,
+    interactive: false,
+    policy: firstMatch(denyOutside(cwd), allowCategories(['read', 'search']), allowReadOnly),
+    maxBudgetUsd: 1,
+});
+
+const { output } = await session.prompt('Review the last commit.', { output: { schema: Review } }).result;
+await agent.dispose();
+```
+
+## What your policy doesn't see
+
+**A policy is not a sandbox.** Claude Code decides what it asks about:
+
+- In its default mode, tools that only read (`Read`, `Glob`, `Grep`, `LS`) run without asking. So `denyOutside` may never hear of them.
+- `acceptEdits` also lets edits run. `auto` lets a model decide. `bypassPermissions` lets everything run, and only works together with `allowDangerouslySkipPermissions: true`.
+- If you load its settings files, what they allow runs too.
+- What a command does. You see its text.
+
+What you can do: keep `permissionMode` and `settingSources` as they are, don't let others [change settings](/ai/docs/remote-agents/#what-a-visitor-can-do), and run it in a container when it works alone. Which files it can read without asking wasn't checked.
+
+## Settings files
+
+By default, Claude Code's settings files are not loaded, neither yours nor the project's. That also leaves out `CLAUDE.md`. To load them:
+
+```ts
+claudeCode({ settingSources: ['user', 'project', 'local'] });
+```
+
+Then the project's hooks run as well, without asking. Only do that in a folder you trust.
+
+## Options for a session
+
+| | |
+|---|---|
+| `cwd` | The folder it works in. Required. |
+| `additionalDirectories` | More folders |
+| `model` | An alias such as `'sonnet'`, or a full model id |
+| `system` | Your own instructions **instead of** Claude Code's. With `systemPromptPreset: true`, they are added to them. |
+| `maxTurns`, `maxBudgetUsd` | Limits |
+| `permissionMode`, `settingSources` | As above, for this session |
+| `agents` | [Sub-agents](/ai/docs/sub-agents/#define-them-for-a-session) that it may start |
+| `thinking` | `{ type: 'adaptive', display: 'summarized' }` by default. `null` leaves it to Claude Code. |
+| `subagentTranscript` | `false` hides what its sub-agents write. You still see their tool calls. |
+| `agentProgressSummaries` | Short reports from sub-agents. They cost extra. |
+
+And for `claudeCode()`: `permissionMode`, `settingSources`, `env`, `models` for the list you can choose from, and `pathToClaudeCodeExecutable` for your own copy of the program.
+
+## Change settings later
+
+```ts
+await session.configure?.({ permissionMode: 'plan' });
+```
+
+`model`, `permissionMode` and `thinkingDisplay` (`'summarized'` or `'omitted'`) can be changed, also before the first prompt. The model only shows up in `config` after the first turn has begun, because only Claude Code knows what an alias stands for.
+
+## Good to know
+
+- **It can start a turn by itself**, for example when a command in the background has finished. Such a turn has an empty `input`. You see it with `session.subscribe()`, and its questions need answers too.
+- **It can't take a prompt during a turn.** That fails with `SessionBusyError`, also during a turn it started itself.
+- **It asks questions with choices.** They come as a [`request` of the kind `'input'`](/ai/docs/agent-permissions/#questions-with-choices), with one field for each question: `q1`, `q2` and so on. In `answers`, send a text, or a list where several are allowed.
+- **Its thinking comes as a summary.** That costs nothing extra. With `display: 'omitted'` you only see that it thinks, and `reasoningTokens` counting up.
+- `cancel({ agentId })` stops one sub-agent. Workflows count as sub-agents too.
+- A prompt with another `output` schema restarts the program in the background. The session and its settings stay.

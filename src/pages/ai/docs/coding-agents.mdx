@@ -1,0 +1,109 @@
+---
+title: Coding agents
+description: "Run Claude Code, Codex, Copilot or Gemini CLI from your code: choose one, limit it to a folder, and follow its changes"
+layout: docs
+category: Agent adapters
+order: 300
+---
+
+# Coding agents
+
+<p class="lede">Claude Code, Codex, Copilot, Gemini CLI and Cursor read files, change them and run commands. An adapter runs one of them for you, and your code follows it like any other agent.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+```ts
+import { codexCli } from '@sigx/ai-agent-codex-cli';
+import { allowReadOnly, firstMatch } from '@sigx/ai-agent';
+import { allowCategories, denyOutside } from '@sigx/ai-agent/coding';
+
+const cwd = '/work/shop';
+
+const agent = codexCli();
+const session = await agent.session({
+    cwd,
+    interactive: false,
+    policy: firstMatch(denyOutside(cwd), allowCategories(['read', 'search']), allowReadOnly),
+});
+
+const { stopReason } = await session.prompt('Which tests are missing?').result;
+await agent.dispose();
+```
+
+To use another one, change the import and the function. `cwd` is the folder it works in. `dispose()` ends the program and everything it started, so always call it.
+
+## Which one
+
+| You want | Use | Install | Sign-in |
+|---|---|---|---|
+| Claude Code | [`claudeCode()`](/ai/docs/claude-code/) | Comes with its SDK | Its own, or `ANTHROPIC_API_KEY` |
+| Codex | [`codexCli()`](/ai/docs/codex/) | `npm i -g @openai/codex` | `codex login`, or `OPENAI_API_KEY` |
+| GitHub Copilot | [`copilotCli()`](/ai/docs/copilot/) | Comes with its SDK | `copilot login`, or a GitHub token |
+| Gemini CLI, Cursor and others | [`acp(…)`](/ai/docs/acp/) | The program itself | Its own |
+
+- They need **Node 20.19 or newer** and start a program. So they don't run in a browser or on edge platforms.
+- The adapters are tested on Linux, macOS and Windows, **against recorded or scripted stand-ins, not the real programs**.
+- An adapter never asks for a password or key and stores none. If nobody is signed in, you get an `AgentError` with the code `auth_required`.
+- If the program isn't installed, `session()` fails and says what it looked for.
+
+What each can do is in [Capabilities](/ai/docs/agent-capabilities/).
+
+## Limit what it does
+
+Three policies know about files:
+
+| | |
+|---|---|
+| `allowCategories(['read', 'search'])` | Allows tools by what they do: `read`, `edit`, `delete`, `move`, `search`, `execute`, `fetch`, `think`, `other` |
+| `denyOutside(cwd)` | Refuses a tool that names a path outside the folder. `{ additionalDirectories }` adds more folders. |
+| `allowReadOnly` | Allows tools that say they only read |
+
+**They are rules, not walls:**
+
+- The program decides what it asks about. See [what a policy doesn't see](/ai/docs/agent-permissions/#what-a-policy-doesnt-see), and the same section on the page of each agent.
+- `denyOutside` only sees paths that the agent names in the request. Not every agent does, so ask a person about edits, and use a sandbox.
+- It doesn't look inside commands. Allowing `execute` allows everything a command can do.
+
+For work without a person, run the agent in a container or on a machine with nothing on it that it may not see.
+
+## Give it your own tools
+
+```ts
+const session = await agent.session({ cwd, policy, tools: [listIncidents] });
+```
+
+Tools from [`defineTool`](/ai/docs/tools/) work with Claude Code, Codex and Copilot, and with ACP agents that accept them. They run in your process, not in the agent's folder.
+
+With Claude Code, Copilot and ACP, the policy doesn't see the `annotations` of your tools. So `allowReadOnly` doesn't let them run. Allow them by name with `allowTools(['list_incidents'])`.
+
+## See what it changed
+
+```ts
+import { createReducer, createTranscript } from '@sigx/ai-agent';
+import { codingExtension, codingState } from '@sigx/ai-agent/coding';
+
+const transcript = createTranscript(session.id);
+const reduce = createReducer({ extensions: [codingExtension()] });
+
+for await (const event of session.prompt('Fix the failing test.')) reduce(transcript, event);
+
+const work = codingState(transcript);
+work?.diffs;        // each change: path, and the old and new text or a diff
+work?.filesChanged; // the paths
+work?.plan;         // its to-do list
+work?.terminals;    // what its commands printed
+```
+
+On a page, give the same extension to [`useAgentSession`](/ai/docs/agent-ui/): `useAgentSession(session, { extensions: [codingExtension()] })`.
+
+This is what the agent reports. A command can change files without a word about it, so look at `git diff` when it matters.
+
+## Environment variables
+
+Claude Code, Codex and ACP agents get only a few of your variables: `PATH`, the home and temp folders, language, proxy and certificates, and the ones for their own sign-in. Pass others with `env`.
+
+**Copilot gets all of them**, unless you set `env` yourself.
+
+## Try them side by side
+
+[`examples/agent`](https://github.com/signalxjs/ai/tree/main/examples/agent) opens a session with any of them, and shows which program is missing. Without any installed, it has a scripted agent.
