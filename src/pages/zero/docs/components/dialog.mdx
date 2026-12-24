@@ -125,6 +125,83 @@ keeps the `<form method="dialog">` semantics. A submit button of your own inside
 `aria-labelledby` — and takes it off the screen. See
 [Accessibility](/zero/docs/accessibility/#visually-hidden-still-named).
 
+### Where focus goes
+
+When a dialog opens, the browser focuses the first control in it. `initialFocus` picks another
+one. When it closes, focus goes back to what had it before; `finalFocus` picks another place.
+Both are functions that return an element. Return `null` to keep the default.
+
+```tsx
+const Rename = component(({ signal }) => {
+    const state = signal({ open: false });
+    let name: HTMLInputElement | null = null;
+
+    return () => (
+        <Dialog.Root model={() => state.open} initialFocus={() => name}>
+            <Dialog.Trigger>Rename</Dialog.Trigger>
+            <Dialog.Popup>
+                <Dialog.Title>Rename the file</Dialog.Title>
+                <button type="button">Suggest a name</button>
+                <input aria-label="Name" ref={(el: HTMLInputElement | null) => { name = el; }} />
+                <Dialog.Footer><Dialog.Close>Done</Dialog.Close></Dialog.Footer>
+            </Dialog.Popup>
+        </Dialog.Root>
+    );
+});
+```
+
+You don't need `finalFocus` for a dialog that a [Menu](/zero/docs/components/menu/) item opens.
+The item is gone by the time the dialog closes, so focus goes to the menu's trigger. If the
+element that had focus was removed, focus goes to `Dialog.Trigger`.
+
+### Keep it open
+
+Escape and a press on the backdrop close a dialog. To stop one of them, call `preventDefault()`
+in `onEscapeKeyDown` or `onInteractOutside`. Both run before the dialog closes. Here a changed
+form stays open and says why:
+
+```tsx
+const EditNote = component(({ signal }) => {
+    const state = signal({ open: false, dirty: false, warn: false });
+    const keep = (e: Event) => {
+        if (!state.dirty) return;
+        e.preventDefault();
+        state.warn = true;
+    };
+
+    return () => (
+        <Dialog.Root
+            model={() => state.open}
+            onEscapeKeyDown={keep}
+            onInteractOutside={keep}
+            onClose={() => { state.dirty = false; state.warn = false; }}
+        >
+            <Dialog.Trigger>Edit note</Dialog.Trigger>
+            <Dialog.Popup>
+                <Dialog.Title>Edit note</Dialog.Title>
+                <textarea aria-label="Note" onInput={() => { state.dirty = true; }} />
+                {state.warn && <p role="alert">Save or discard your changes first.</p>}
+                <Dialog.Footer>
+                    <Dialog.Close value="discard">Discard</Dialog.Close>
+                    <Dialog.Close value="save">Save</Dialog.Close>
+                </Dialog.Footer>
+            </Dialog.Popup>
+        </Dialog.Root>
+    );
+});
+```
+
+`dismissible={false}` turns both off for good, however often Escape is pressed. Then the dialog
+needs a button that closes it.
+
+A backdrop press counts only when it starts and ends on the backdrop. Selecting text and letting
+go outside the dialog does not close it.
+
+### The page behind it
+
+While a modal dialog is open, the page behind it does not scroll, and it does not jump sideways
+when the scrollbar goes away. `preventScroll={false}` lets it scroll.
+
 ### Non-modal
 
 ```tsx
@@ -132,9 +209,14 @@ keeps the `<form method="dialog">` semantics. A submit button of your own inside
 ```
 
 `modal={false}` opens with `show()` instead of `showModal()`: the dialog stays in flow, the
-page behind it stays interactive, and there is no backdrop. A non-modal `<dialog>` fires no
-`cancel` event, so zero routes Escape through its own dismiss layer and restores focus on
-close itself.
+page behind it stays interactive and scrolls, and there is no backdrop.
+
+- **Escape** closes it from anywhere on the page. If a Menu, Select or Popover is open inside it,
+  the first Escape closes that one and the next closes the dialog.
+- **Focus** goes back when it closes, as for a modal one. But if the user has already moved to a
+  field outside the dialog, focus stays there.
+- **On the server** it renders open when it is open from the start (`defaultOpen`, or a model that
+  is `true`), so it does not pop in later. A modal dialog renders closed and opens in the browser.
 
 ## Anatomy
 
@@ -149,10 +231,10 @@ close itself.
 | `close` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Closes the dialog. `asChild`. |
 | `cancel` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | The least-destructive action; `autofocus` under `alertdialog`. `asChild`. |
 
-Dialog is one of the four scopes (with Menu, Popover and Tooltip) whose Root renders a
-fragment, so there is no `root` part. The **trigger** is the carrier part: the variant axes
-live on `Dialog.Trigger`, and a design system's axis rules for the scope anchor there. The
-popup is a top-layer sibling of the trigger, so colour styles the trigger, never the popup.
+Dialog's Root renders a fragment, so there is no `root` part. The **trigger** is the carrier
+part: the variant axes live on `Dialog.Trigger`. The popup is not inside the trigger, so it
+renders the same `data-color`, `data-size` and `data-variant` itself, and a design system can
+style it by them.
 
 The backdrop is a real part of the anatomy that renders no element on the web: recipes style
 `parts.backdrop` and the compiler projects it onto
@@ -176,6 +258,11 @@ while those parts are actually rendered, so omitting a title never leaves a dang
 | `close` | event `(detail: DialogCloseDetail)` | — | Fires once per close, after `openChange(false)`: `{ reason, value? }`, `reason` one of `'close' \| 'cancel' \| 'escape' \| 'backdrop' \| 'programmatic'` (`DialogCloseReason`). |
 | `modal` | `boolean` | `true` | `showModal()` (focus trap, inert background, backdrop) or `show()`. |
 | `dismissible` | `boolean` | `true` | Whether Escape and, for a modal dialog, a backdrop click close it. |
+| `escapeKeyDown` | event `(e: KeyboardEvent)` | — | Before Escape closes it. `preventDefault()` keeps it open. |
+| `interactOutside` | event `(e: InteractOutsideEvent)` | — | Before a backdrop press closes it. `preventDefault()` keeps it open. |
+| `initialFocus` | `() => HTMLElement \| null` | — | What to focus on open. |
+| `finalFocus` | `() => HTMLElement \| null` | — | What to focus after close. |
+| `preventScroll` | `boolean` | `true` | Keep the page from scrolling while a modal dialog is open. |
 | `role` | `'dialog' \| 'alertdialog'` | `'dialog'` | The alert-dialog preset. |
 
 ### `Dialog.Trigger`
@@ -207,9 +294,9 @@ screen.
 | Interaction | Modal | Non-modal |
 |---|---|---|
 | Escape | Closes, via the native `cancel` event, when `dismissible`. | Closes through zero's dismiss layer, when `dismissible`. |
-| Backdrop click | Closes when `dismissible` and `role` is `dialog`; a click on the dialog's own padding is not a backdrop click. | No backdrop; clicks elsewhere are not an event. |
+| Backdrop click | Closes when `dismissible` and `role` is `dialog`. The press must start and end on the backdrop. | No backdrop; clicks elsewhere are not an event. |
 | Tab | Trapped inside the popup by the platform. | Moves freely. |
-| Focus on close | Restored by the platform. | Restored by zero. |
+| Focus on close | Goes back to where it was, or to `finalFocus`. | The same, unless the user moved it outside the dialog. |
 
 ## In the shipped design systems
 
