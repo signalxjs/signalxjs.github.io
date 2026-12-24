@@ -71,6 +71,41 @@ patched by the same rule as everything else.
 - An `addRecipes` entry for a scope the base already styles throws. That is exactly the
   double recipe `recipes` exists to avoid.
 
+## What a patch may rely on
+
+A patch can reach anything in the base: a custom property, a keyframe, a `::after` it draws. Most of
+those are the base's own business and can change with a release. A recipe lists the ones that are meant
+for you as `hooks`:
+
+```ts
+defineRecipe({
+    component: 'collapsible',
+    hooks: {
+        properties: { '--collapsible-accent': 'The accent of the open trigger.' },
+        keyframes: ['acme-reveal'],
+        pseudo: { trigger: ['::after'] },
+    },
+    tokens: { '--collapsible-accent': 'var(--color-primary)' },
+    keyframes: { 'acme-reveal': 'from { opacity: 0 }' },
+    parts: {
+        trigger: { selectors: { '&::after': { content: '"▾"', color: 'var(--collapsible-accent)' } } },
+    },
+});
+```
+
+A design system's `manifest.json` has them under `components.<scope>.hooks`. `@sigx/zero-daisyui`, for
+one, has hooks for the colours and sizes of Button, Switch, Badge, Card, Table, Chip and a few more,
+`zero-daisy-pop` for the Dialog's animation, and the arrow of the Collapsible.
+
+When a patch uses another name of the base, the validator warns:
+
+```text
+recipes.switch: references --switch-p, private to "daisyui" — not a declared hook
+```
+
+It is a warning, since the build works today. The parts and states of the anatomy, the tokens and
+zero's runtime properties are always safe.
+
 ## The layout tier is regenerated
 
 The layout components' recipes are generated from tokens. Where the base carries them

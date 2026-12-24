@@ -50,7 +50,7 @@ export const tabs = defineRecipe({
 |---|---|
 | `base` | Declarations on the part itself — camelCase property names, string or number values. |
 | `states` | Keyed by the part's declared `data-state` values and flags (`disabled`, `focus-visible`, …), plus the interaction states `hover`, `focus`, `focus-visible` and `active`, which compile to real pseudo-classes (`:hover:not([data-disabled])`, `:active:not([data-disabled])`). |
-| `selectors` | Raw nested selectors with `&` for the part — `'&[data-pressed]'`, `'&::before'`, `'&:not(:has(> *))'`. Pseudo-elements compose here. |
+| `selectors` | Raw nested selectors with `&` for the part — `'&[data-pressed]'`, `'&::before'`, `'&:not(:has(> *))'`. Pseudo-elements compose here. Without an `&`, a selector is for what is inside the part: `svg`. Each item of a list counts for itself, so `'&:hover, svg'` is fine; `':is(&:hover, svg)'` is an error. |
 | `at` | Conditional styles, keyed by a declared breakpoint, a built-in condition or a raw `@` prelude; each value is itself a `PartStyles`, so conditions nest and compose. |
 
 ### Conditions
@@ -131,6 +131,7 @@ compoundVariants: [
 
 | Key | What |
 |---|---|
+| `hooks` | Names in this recipe that other design systems may rely on. See [Extending a design system](/zero/docs/extending/#what-a-patch-may-rely-on). |
 | `keyframes` | Named `@keyframes` bodies, emitted outside the layer. Names may not be CSS-global keywords such as `none`. |
 | `css` | A raw CSS escape hatch appended to the recipe's output. Still linted for physical direction. |
 | `skipStates` | Per part, states you deliberately do not style. It silences the coverage warning *and* waives the state-legibility guard — one field, two claims: "this state is deliberately indistinguishable from its siblings". |
@@ -157,6 +158,25 @@ This compiles to
 `[data-scope="card"][data-part="footer"] [data-scope="button"][data-part="root"]` in card's
 own stylesheet, and outranks button's own base and axis rules. `within` defaults to the
 carrier part.
+
+To use a look the button already has, name it instead of writing it again:
+
+```ts
+defineRecipe({
+    component: 'card',
+    parts: { /* … */ },
+    // Buttons in the footer look like this design system's `sm` button…
+    composes: { button: { within: 'footer', axes: { size: 'sm' } } },
+    // …and like its `xs` button in an `xs` card.
+    compoundVariants: [
+        { match: { size: 'xs' }, parts: {}, composes: { button: { within: 'footer', axes: { size: 'xs' } } } },
+    ],
+});
+```
+
+A button with a `size` of its own keeps it. The button's recipe must have the value. `parts` beside
+`axes` adds to the borrowed look, and wins where both set something. Under it, the button's default
+size still applies to what `sm` leaves open.
 
 The entry is validated against the manifest. The nested scope must be one the manifest
 declares, `within` must be one of card's parts, and every part and state resolves against the

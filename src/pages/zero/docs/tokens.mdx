@@ -17,9 +17,16 @@ declare.</p>
 
 ## Colour is a grammar, not a vocabulary
 
-Each design system declares its own colour **roles**. Every role emits `--color-<role>`, and
-by default `--color-<role>-content` (the readable foreground, contrast-validated) and
-`--color-<role>-soft` (a derived tint). Only the base surfaces are fixed:
+Each design system declares its own colour **roles**. Every role emits `--color-<role>`, and by
+default three more:
+
+| Token | What | When a theme leaves it out |
+|---|---|---|
+| `--color-<role>-content` | Text and icons on the role | An error |
+| `--color-<role>-soft` | A light tint of the role | Mixed from the role and `base-100`; `softMix` sets how much |
+| `--color-<role>-soft-content` | Text and icons on that tint | The role's own colour |
+
+The validator measures the contrast of both pairs. Only the base surfaces are fixed:
 `base-100`, `base-200`, `base-300`, `base-content` — they anchor `-soft` derivation,
 `light-dark()` emission and theme swatches.
 
@@ -27,14 +34,15 @@ by default `--color-<role>-content` (the readable foreground, contrast-validated
 roles: {
     primary: {}, secondary: {}, accent: {}, neutral: {},
     info: {}, success: {}, warning: {}, error: {},        // the recommended eight
-    surface: { content: false, soft: false },             // a fill: no -content, no -soft
+    surface: { axis: false, content: false, soft: false },   // a fill, not a colour for a button
 }
 ```
 
-Omit `roles` and the design system takes the recommended eight. A role opting out of
-`-content` or `-soft` is a fill or a hairline (a tonal surface, an outline colour) — something
-a button cannot be, which is why recipes derive their colour axis from the roles that keep
-both. Role names follow `ROLE_NAME_PATTERN`; two roles whose derived properties collide
+Omit `roles` and the design system takes the recommended eight. `axis: false` says that a role is not a value
+of `color`: it is a surface or a line that recipes read, and no button can be it. Without `axis`, a
+role that turns off `content` or `soft` is taken for one. `axis: true` keeps such a role in `color`,
+but not without its `content`. `axisRoles(roles)` from `@sigx/zero-kit/define` lists the roles that
+`color` accepts, for your recipes. Role names follow `ROLE_NAME_PATTERN`; two roles whose derived properties collide
 (`danger` derives `--color-danger-soft`; a role literally named `danger-soft` emits the same
 property) are an error.
 
@@ -65,8 +73,10 @@ modifiers: ['block', 'icon-only'],                  // presence-only: data-mod-b
 
 Declaring a vocabulary **closes** it: a recipe keying a value outside the declared set is a
 build error listing the set. `variants`, `modifiers` and `axes` have no recommended
-default, so omitting one leaves that axis undeclared and unchecked. Axis names and values are
-kebab-case identifiers (they are interpolated into attribute selectors), and an axis may not
+default, so omitting one leaves that axis undeclared and unchecked. Names of axes, modifiers and
+roles are kebab-case. A **value** may also have several hyphens in a row, so Carbon's
+`danger--tertiary` is fine; `105%` and `1.5` are not, and the
+[`api`](/zero/docs/vendor-apis/) can map such a spelling to one that is. An axis may not
 be named after a reserved name — `color`, `size`, `variant`, `mods`, `axes`, `scope`,
 `part`, `state`, `orientation` or any flag (`RESERVED_AXES`).
 
@@ -153,6 +163,9 @@ category is never an error. Declare any other keys you need and they flow into t
 and the `/register` types. The `--text-*` ramp can be listed in `typography.sizes` or
 generated from a modular `typography.scale: { base, ratio }`, with `sizes` winning per key.
 
+A value goes into the stylesheet as it is, so it can't contain `;`, `{`, `}` or a line break. In a data
+URI, write `;` as `%3B`. A `;base64` image can't be written that way: serve it as a file.
+
 `measure` is how wide content may run. The spacing steps stop far below the width of a page, so
 page widths have steps of their own. `prose` is meant for reading, and is best given in `ch`, so it
 follows the text. [Container](/zero/docs/components/container/) and the
@@ -160,6 +173,43 @@ follows the text. [Container](/zero/docs/components/container/) and the
 
 The spacing steps, the measures and the breakpoints are also what the kit generates the
 [layout components](/zero/docs/layout/#for-design-systems) from.
+
+### Type styles with a name
+
+Some design systems name whole text styles, such as Material's `title-medium`. Declare each as one
+unit:
+
+```ts
+system: {
+    typography: {
+        fonts: { sans: 'Roboto, system-ui, sans-serif' },
+        roles: {
+            'title-medium': { size: '1rem', leading: 1.5, weight: 500, tracking: '0.009375rem', font: 'var(--font-sans)' },
+            'body-small': { size: '0.75rem', leading: 1.33333, weight: 400, tracking: '0.025rem' },
+        },
+    },
+},
+```
+
+`title-medium` becomes `--text-title-medium`, `--leading-title-medium`, `--weight-title-medium`,
+`--tracking-title-medium` and `--font-title-medium`. All fields but `font` are required. A name can't
+also be a key of one of the ramps. A theme changes only what differs, in its own `system`. The
+validator warns when one rule takes its size from one style and its line height from another.
+
+### Your own names for corners and text sizes
+
+Zero reads a corner as `selector`, `field` or `box`, and a text size as `xs` to `3xl`. A design system
+whose scale has other names says which is which:
+
+```ts
+system: {
+    radius: { 'extra-small': '0.25rem', medium: '0.75rem', full: '9999px' },
+    structural: { radius: { selector: 'extra-small', field: 'extra-small', box: 'medium' } },
+},
+```
+
+`--radius-box` is then `var(--radius-medium)`. Map a name or declare it, not both, and only in
+`system`: a theme can't change the mapping.
 
 Resolution is `system` → `systemDark` → `theme.system`: `systemDark` overrides values for
 dark-scheme themes, and a single theme can override through its own `system` block.
@@ -173,7 +223,7 @@ themes: {
         colorScheme: 'light',
         pair: 'basic-dark',
         colors: { primary: 'oklch(45% 0.11 205)', 'primary-content': 'oklch(98% 0.01 205)', /* every role, + base-100/200/300/base-content */ },
-        // softMix?: number   — the -soft derivation strength for this theme
+        // softMix?: number   — how much of the role is in its -soft tint, 0 to 1 (0.16)
         // system?: { … }     — per-theme overrides of the category values
         // custom?: { … }     — values for declared custom tokens
         // extra?: { … }      — additional raw custom properties
@@ -183,7 +233,8 @@ themes: {
 ```
 
 Every theme defines every declared role (and its `-content` where declared) plus the four
-base surfaces; `-soft` is optional and derived when omitted. `colorScheme` is the closed
+base surfaces; `-soft` and `-soft-content` are optional. Set `-soft-content` when the validator says
+that the role's colour can't be read on its tint. `colorScheme` is the closed
 `'light' | 'dark'` pair; theme names are open. `pair` names the theme `toggle()` switches to;
 `defaultLight` / `defaultDark` name the themes `:root` uses under each system preference
 (`defaultLight` is required). Any number of themes is fine — `@sigx/zero-daisyui` declares
@@ -207,6 +258,40 @@ everything else — category values, `custom`, `extra` — is emitted in a
 counterpart if you want it to differ under dark: an explicitly selected light theme has to
 have something to restate.
 
+### Colours from a hue
+
+`deriveThemePair` works out a light and a dark theme from one hue, or a few:
+
+```ts
+import { defineTokens, deriveThemePair } from '@sigx/zero-kit/define';
+
+const roles = { primary: {}, secondary: {}, accent: {}, neutral: {}, info: {}, success: {}, warning: {}, error: {} };
+
+export const tokens = defineTokens({
+    roles,
+    defaultLight: 'ink',
+    defaultDark: 'ink-dark',
+    themes: {
+        ...deriveThemePair({ roles, seeds: { primary: 205 }, light: 'ink', dark: 'ink-dark' }),
+    },
+});
+```
+
+The colours it gives always pass the contrast check: at least 4.5:1 for each role and its text, and 7:1
+for the page. They stay inside sRGB, and the same input always gives the same colours. To change one of
+them, spread the theme and set it.
+
+| Option | What |
+|---|---|
+| `seeds` | A hue for each role you care about, `205` or `{ hue, chroma?, lightness? }`. `primary` is enough. |
+| `harmony` | Where `secondary` and `accent` lie from the primary hue: `analogous` (default), `complementary`, `split` or `triadic`. |
+| `base` | A tint for the page surfaces. |
+| `floors` | Other contrast targets. |
+
+`info`, `success`, `warning` and `error` have fixed hues unless you seed them. Give a role of your own,
+such as `tertiary`, a seed too; without one it takes the primary hue. `derivePalette` makes a single
+theme's colours. Both run in the browser as well, for example in a theme editor.
+
 ## Custom tokens, breakpoints, swatch
 
 ```ts
@@ -218,8 +303,9 @@ swatch: ['primary', 'accent', 'base-100', 'base-content'],
 ```
 
 - `custom` declares design-system-specific tokens (name → `description`, optional `syntax`
-  for an `@property` registration), valued per theme in `custom`. Declared, they are
-  validated, appear in the manifest, and autocomplete through `cssVar`.
+  for an `@property` registration). Declared, they are
+  validated, appear in the manifest, and autocomplete through `cssVar`. See
+  [below](#values-for-custom-tokens) for where their values go.
 - `breakpoints` are the named `at` conditions recipes use (`@media (min-width: …)`, and
   `below-<name>` for the complement — see [Conditions](/zero/docs/recipes/#conditions)),
   declared ascending. `reduced-motion`, `hover-none`, `prefers-dark`, `forced-colors`,
@@ -227,6 +313,28 @@ swatch: ['primary', 'accent', 'base-100', 'base-content'],
   `below-*`.
 - `swatch` is what a theme picker samples; omitted, it is the first four declared roles plus
   `base-100` and `base-content` (`defaultSwatch`).
+
+### Values for custom tokens
+
+A token that is the same in every theme gets its value once, in `system.custom`. A theme can set its
+own in `custom`, and has to when there is none in `system`:
+
+```ts
+custom: {
+    'state-hover': { description: 'Opacity of the hover layer.', syntax: '<number>' },
+    depth: { syntax: '<number>' },
+},
+system: { custom: { 'state-hover': '0.08' } },
+themes: {
+    basic: { custom: { depth: '1' }, /* … */ },
+    flat: { custom: { depth: '0', 'state-hover': '0.12' }, /* … */ },
+},
+```
+
+`syntax` lets the browser animate the token. For that, the value in the default light theme must stand
+on its own: no `var()`, `light-dark()` or `currentColor`, and no unit that depends on the font or a
+container, such as `em` or `ch`. Otherwise the token still works, but is not registered, and the
+validator warns.
 
 ### The breakpoint ramp outside recipes
 
@@ -260,8 +368,8 @@ defineTokens({
 });
 ```
 
-`fg` and `bg` name a declared `custom` token or a colour token (a role, its `-content` or
-`-soft`, a base surface), with or without the leading `--`. A bare name resolves to a custom
+`fg` and `bg` name a declared `custom` token or a colour token (a role, its `-content`, `-soft` or
+`-soft-content`, a base surface), with or without the leading `--`. A bare name resolves to a custom
 token first; `color-<token>` is always the colour token. `min` defaults to 4.5 (WCAG AA body
 text); use 3 for large text and non-text marks. `description` is echoed in the message.
 
@@ -275,8 +383,9 @@ a skipped pair.
 ## What the declaration produces
 
 Declared roles are `@property`-registered (typed `<color>`, so theme switches animate) in the
-compiled `tokens.css`; `-soft` is not, because its value can be `color-mix()`. The design
+compiled `tokens.css`; `-soft` is not, because its value can be `color-mix()`. Under a dark system
+preference with no theme chosen, each tint is that of the dark theme. The design
 system's `dist/manifest.json` carries `roles`, `sizes`, `variants`, `axes`, `modifiers`,
-`scopes`, `custom`, `breakpoints`, `system`, `systemDark` and `properties` — every custom
+`scopes`, `custom`, `breakpoints`, `system`, `systemDark`, `typeRoles`, `structural` and `properties` — every custom
 property the compiled stylesheet actually emits, read back off the stylesheet so it cannot
 drift. See [Manifests and schemas](/zero/docs/manifests/).
