@@ -73,6 +73,52 @@ every label a control has — so name it once: `Field.Label` with a `Switch.Root
 children of its own, or the Switch's own text and no `Field.Label`. See
 [Accessibility](/zero/docs/accessibility/#visually-hidden-still-named).
 
+### Checking the input
+
+A Field shows an error when the browser's own checks fail, and you can add one of yours:
+
+```tsx
+import { component } from 'sigx';
+import { Field } from '@sigx/zero/field';
+import { Input } from '@sigx/zero/input';
+
+const SignUp = component(({ signal }) => {
+    const state = signal({ user: '' });
+
+    return () => (
+        <form>
+            <Field.Root validate={(value) => (value === 'admin' ? 'That name is taken.' : null)}>
+                <Field.Label>User name</Field.Label>
+                <Input.Root model={() => state.user} name="user" required pattern="[a-z]{3,}">
+                    <Input.Control>
+                        <Input.Input />
+                    </Input.Control>
+                </Input.Root>
+                <Field.Error match="valueMissing">Choose a name.</Field.Error>
+                <Field.Error match="patternMismatch">Three or more small letters.</Field.Error>
+                <Field.Error match="custom" />
+            </Field.Root>
+            <button>Sign up</button>
+        </form>
+    );
+});
+```
+
+- **When:** at the first try to submit. The form isn't sent, the first wrong field gets the focus, and
+  from then on every change checks again. `validateOn="blur"` shows errors when the focus leaves the
+  field, `validateOn="change"` while typing.
+- **`validate`** gets the control's value and the browser's own result. Return a message, several, or
+  `null`. It can't wait for a server. For that, set `invalid` yourself.
+- **`match`** says which error a `Field.Error` is for: one of the browser's
+  [`ValidityState`](https://developer.mozilla.org/docs/Web/API/ValidityState) names, or `custom` for
+  yours. Without text of its own it shows the browser's message, or the one from `validate`.
+- **Without a `Field.Error`** the browser shows its own bubble.
+- For a minimum length use `pattern` or `validate`. The browser doesn't report `tooShort` and
+  `tooLong` for a bound value.
+
+A `Select` or `Combobox` needs a `name` for the browser's checks. Several fields share flags through a
+[Fieldset](/zero/docs/components/fieldset/).
+
 ### A compact field
 
 ```tsx
@@ -149,7 +195,9 @@ control to name.
 | `disabled` | `boolean` | `false` | Renders `data-disabled` on root and label; every consuming control inside disables. |
 | `invalid` | `boolean` | `false` | Renders `data-invalid` on root, label and error; consuming controls render `data-invalid` and `aria-invalid`. |
 | `required` | `boolean` | `false` | Renders `data-required` on root and label; consuming controls render `required`. |
-| `readonly` | `boolean` | `false` | Renders `data-readonly` on the root; consuming controls that can be read-only are. |
+| `readonly` | `boolean` | `false` | Renders `data-readonly` on the root; the control inside can be focused, but not changed. |
+| `validate` | `(value: unknown, validity) => string \| string[] \| null` | — | A check of your own. A message stops the form. |
+| `validateOn` | `'submit' \| 'blur' \| 'change'` | `'submit'` | When errors begin to show. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. A control inside with no `size` of its own renders the Field's. |
 | `class` | `string` | — | Extra classes on the root element. |
 
@@ -161,6 +209,7 @@ Field has no `model`: it holds no value. The value lives on the control inside i
 `Field.Error` also refuses `role`, which is its `alert`). Each renders its part around its
 children with the field's id on it. `Field.Label` also takes `visuallyHidden` (`boolean`),
 which renders `data-visually-hidden` and keeps the label as the control's accessible name.
+`Field.Error` takes `match`: a `ValidityState` name, `'custom'`, or `true` for all of them.
 
 ## In the shipped design systems
 

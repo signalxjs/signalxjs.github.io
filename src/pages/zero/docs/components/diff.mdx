@@ -70,10 +70,10 @@ default; the slot never contributes to the name.
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | — | Publishes `--diff-percent`; `position: relative`. Carries the variant axes. |
+| `root` | `div` | — | `disabled` | Publishes `--diff-percent`; `position: relative`. Carries the variant axes. |
 | `before` | `div` | — | — | The full image; content. Inside `root`. |
 | `after` | `div` | — | — | The revealed overlay; recipes clip it. Inside `root`. |
-| `handle` | `div` | — | `focus-visible`, `pressed`, `press-animating` | `role="slider"`, `tabIndex=0`, `aria-valuemin` / `aria-valuemax` / `aria-valuenow`, `aria-orientation="horizontal"`. Positioned at `inset-inline-start: <value>%`. |
+| `handle` | `div` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | `role="slider"`, `tabIndex=0`, `aria-valuemin` / `aria-valuemax` / `aria-valuenow`, `aria-orientation="horizontal"`. Positioned at `inset-inline-start: <value>%`. |
 
 Every part carries `data-scope="diff"` and `data-part="<part>"`. The runtime writes two
 things structurally: `--diff-percent: <value>%` on the root, and the handle's
@@ -94,6 +94,7 @@ wherever the pointer lets go.
 | `model` | `number` | — | Two-way binding of the reveal percent, `0`–`100`. |
 | `defaultValue` | `number` | `50` | Initial percent when uncontrolled. |
 | `valueChange` | event `(value: number)` | — | Fires whenever the percent changes. |
+| `disabled` | `boolean` | `false` | The handle can't be moved or focused. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
 | `class` | `string` | — | Extra classes on the root element. |
 
@@ -106,15 +107,17 @@ wherever the pointer lets go.
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `label` | `string` | `'Comparison'` | Accessible name of the slider. |
+| `getValueText` | `(value: number) => string` | `"50%"` | What a screen reader says for the value. |
+| `step` / `largeStep` | `number` | `1` / `10` | Percent per key press. |
 | `class` | `string` | — | Extra classes. |
 
 ## Keyboard
 
 | Key | Action |
 |---|---|
-| ArrowRight / ArrowLeft | Increase / decrease by 1 in LTR; mirrored under RTL, so the handle always moves the way the key points. |
-| ArrowUp / ArrowDown | Increase / decrease by 1. |
-| PageUp / PageDown | Increase / decrease by 10. |
+| ArrowRight / ArrowLeft | Increase / decrease by `step` in LTR; mirrored under RTL, so the handle always moves the way the key points. |
+| ArrowUp / ArrowDown | Increase / decrease by `step`. |
+| PageUp / PageDown, Shift + an arrow key | Increase / decrease by `largeStep`. |
 | Home / End | 0 / 100. |
 | Tab | The handle is the one tab stop; the panes are not focusable. |
 

@@ -68,9 +68,34 @@ value — and from empty, the first step lands on `min` (or `0`), not one step p
 `step` is coerced to a positive finite number (anything else steps by `1`). A value outside
 `[min, max]` is `invalid` on every part until it is corrected; with `clampOnBlur={false}` a
 typed out-of-range value is still step-snapped but kept, so the invalid flag can show it.
-Home and End jump to the documented bound itself, even when `max` sits off the step grid.
+Home and End jump to the documented bound itself, even when `max` sits off the step grid. From a value
+off the grid, a step goes to the next grid value in that direction: with `step={2}`, 5 goes up to 6
+and down to 4.
 
-### Display formatting
+### Numbers as people write them
+
+```tsx
+<NumberInput.Root
+    model={() => state.price}
+    min={0}
+    step={0.01}
+    locale="de-DE"
+    formatOptions={{ style: 'currency', currency: 'EUR' }}
+/>
+```
+
+`locale` and `formatOptions` go to
+[`Intl.NumberFormat`](https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/NumberFormat),
+so 1234.5 reads `1.234,50 €` here. Someone can type `1234,5`, with or without the dot and the sign.
+Set a `step` for the cents: the default `1` rounds to whole numbers.
+Text that is no number in that language goes back to the last value.
+
+- **Percent:** with `style: 'percent'` the model is a fraction. `0.15` reads `15%`, and a step is 1%.
+- **On a server**, always set `locale`. Otherwise server and browser may write the number differently.
+- Only the digits 0 to 9 can be typed. A language with other digits, such as `ar-EG`, is shown right
+  but can't be read back.
+
+### Formatting of your own
 
 ```tsx
 <NumberInput.Root
@@ -131,10 +156,13 @@ While a draft is being typed, `aria-valuenow` is withheld and the draft text rid
 | `min` | `number` | — | Lower bound; also the anchor of the step grid. |
 | `max` | `number` | — | Upper bound. |
 | `step` | `number` | `1` | Step size; non-positive or non-finite values fall back to `1`. |
+| `largeStep` | `number` | ten steps | The step of PageUp, PageDown and Shift with an arrow key. |
+| `locale` | `string` | the browser's | The language to write and read numbers in, such as `de-DE`. |
+| `formatOptions` | `Intl.NumberFormatOptions` | — | Currency, percent, unit, number of digits. |
 | `allowWheel` | `boolean` | `false` | Wheel over the focused input steps the value. |
 | `clampOnBlur` | `boolean` | `true` | Clamp an out-of-range commit into `[min, max]`. |
-| `format` | `(value: number) => string` | `String` | Display formatting for the committed value. |
-| `parse` | `(text: string) => number \| null` | lenient decimal | Parse typed text; return `null` for "not a number". |
+| `format` | `(value: number) => string` | `String` | Display formatting for the committed value; wins over `locale`. |
+| `parse` | `(text: string) => number \| null` | lenient decimal | Parse typed text; return `null` for "not a number". Wins over `locale`. |
 | `name` | `string` | — | Form field name; renders the `hidden-input` part. |
 | `form` | `string` | — | Associates the field with a `<form>` by id. |
 | `required` | `boolean` | `false` | Renders `required` and `data-required`; a wrapping Field's `required` also applies. |
@@ -172,7 +200,7 @@ so a tap never double-steps.
 | Key | Action |
 |---|---|
 | ArrowUp / ArrowDown | Commit the draft, then step by `step` / `-step`. |
-| PageUp / PageDown | Commit the draft, then step by ten steps. |
+| PageUp / PageDown, Shift + ArrowUp / ArrowDown | Commit the draft, then step by `largeStep`. |
 | Home / End | Jump to `min` / `max`, when set; without a bound the key stays with the text caret. |
 | Enter | Commit the draft. |
 | Tab | Leaves the field, committing the draft on blur. The triggers are not tab stops. |

@@ -1,0 +1,95 @@
+---
+title: "Fieldset"
+description: "The @sigx/zero Fieldset component — a native fieldset and legend that name a group of controls and disable, lock or mark all of them at once."
+layout: docs
+category: ["Components", "Form controls"]
+order: 314
+---
+
+# Fieldset
+
+<p class="lede">A group of controls with a name. One `disabled`, `readonly` or `invalid` on the
+fieldset counts for every zero control inside.</p>
+
+## Import
+
+```tsx
+import { Fieldset } from '@sigx/zero/fieldset';
+```
+
+`Fieldset` is a compound: `Fieldset.Root` and `Fieldset.Legend`. It is also re-exported from the
+`@sigx/zero` root, together with `fieldsetAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Checkbox } from '@sigx/zero/checkbox';
+import { Field } from '@sigx/zero/field';
+import { Fieldset } from '@sigx/zero/fieldset';
+import { Input } from '@sigx/zero/input';
+
+const Shipping = component(({ signal }) => {
+    const state = signal({ elsewhere: false, street: '' });
+
+    return () => (
+        <Fieldset.Root disabled={!state.elsewhere}>
+            <Fieldset.Legend>
+                <Checkbox.Root model={() => state.elsewhere}>Ship to a different address</Checkbox.Root>
+            </Fieldset.Legend>
+            <Field.Root>
+                <Field.Label>Street</Field.Label>
+                <Input.Root model={() => state.street} name="street">
+                    <Input.Control>
+                        <Input.Input />
+                    </Input.Control>
+                </Input.Root>
+            </Field.Root>
+        </Fieldset.Root>
+    );
+});
+```
+
+Put the `Fieldset.Legend` first. The browser takes the group's name from it.
+
+- **A control follows** its own prop, its Field or any fieldset around it. Nothing inside can switch
+  a flag off again. Fieldsets can be nested.
+- **The legend is the exception:** what is in it doesn't follow its own fieldset, only the ones
+  further out. So a checkbox there can switch the section on, as above.
+- **`disabled`** is the native attribute too, so it also reaches ordinary HTML controls. `readonly`
+  and `invalid` reach zero's controls only.
+
+## Anatomy
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `fieldset` | — | `disabled`, `readonly`, `invalid` | Carries the variant axes. |
+| `legend` | `legend` | — | `disabled`, `invalid` | Names the group. First inside `root`. |
+
+Every part carries `data-scope="fieldset"` and `data-part="<part>"`.
+
+## Props
+
+### `Fieldset.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `disabled` | `boolean` | `false` | Disables every control inside, except in the legend. Nothing in it posts. |
+| `readonly` | `boolean` | `false` | The zero controls inside can be focused, but not changed. |
+| `invalid` | `boolean` | `false` | Marks the zero controls inside as invalid. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes on the root element. |
+
+`Fieldset.Legend` takes `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through).
+
+## A control of your own
+
+A control built on [`createFormControl`](/zero/docs/behaviors/#form-participation) follows a fieldset
+by itself. Anything else can read it with `useFieldsetContext()` from `@sigx/zero/behaviors`.
+
+## Related
+
+[Field](/zero/docs/components/field/) for one control ·
+[Checkbox Group](/zero/docs/components/checkbox-group/) ·
+[Radio Group](/zero/docs/components/radio-group/)

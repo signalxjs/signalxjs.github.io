@@ -19,7 +19,8 @@ is no hidden input — the visible element is the form control and carries `name
 import { Input } from '@sigx/zero/input';
 ```
 
-`Input` is a compound: `Input.Root`, `Input.Label`, `Input.Control`, `Input.Input`. It is also
+`Input` is a compound: `Input.Root`, `Input.Label`, `Input.Control`, `Input.Input`, `Input.Adornment`,
+`Input.Affix`, `Input.ClearTrigger`, `Input.VisibilityTrigger` and `Input.Outline`. It is also
 re-exported from the `@sigx/zero` root, together with `inputAnatomy`, `useInputContext` and
 the `InputType` type.
 
@@ -131,6 +132,70 @@ does not carry it. It is there with or without placeholder text, which is where
 types are other components; the date and time types render browser chrome no recipe can
 style, so a design system could not honour the anatomy for them.
 
+### Icons, text and buttons inside the field
+
+```tsx
+import { component } from 'sigx';
+import { Input } from '@sigx/zero/input';
+
+const Login = component(({ signal }) => {
+    const state = signal({ site: '', password: '', query: '' });
+
+    return () => (
+        <>
+            <Input.Root model={() => state.site}>
+                <Input.Label>Website</Input.Label>
+                <Input.Control>
+                    <Input.Affix placement="start">https://</Input.Affix>
+                    <Input.Input />
+                </Input.Control>
+            </Input.Root>
+            <Input.Root model={() => state.password} type="password" autocomplete="current-password">
+                <Input.Label>Password</Input.Label>
+                <Input.Control>
+                    <Input.Input />
+                    <Input.VisibilityTrigger />
+                </Input.Control>
+            </Input.Root>
+            <Input.Root model={() => state.query} type="search">
+                <Input.Label>Search</Input.Label>
+                <Input.Control>
+                    <Input.Adornment placement="start">🔍</Input.Adornment>
+                    <Input.Input />
+                    <Input.ClearTrigger />
+                </Input.Control>
+            </Input.Root>
+        </>
+    );
+});
+```
+
+- **`Input.Affix`** is for text such as `https://` or `kg`, **`Input.Adornment`** for an icon. A press
+  on either puts the focus into the field. The affix is not part of the value.
+- **`Input.ClearTrigger`** empties the field. It is there while there is text, and is not a tab stop.
+  In a `type="search"` field, Escape does the same. The browser's own clear button is hidden by the
+  shipped design systems, so there is only one.
+- **`Input.VisibilityTrigger`** shows the password. `model:visible` on the root binds it.
+
+Both buttons take a `label` and draw a simple sign of their own. Put yours between the tags; the slot
+of the visibility button gets `{ visible }`.
+
+### Checks and the on-screen keyboard
+
+```tsx
+<Input.Root
+    name="code"
+    pattern="[0-9]{6}"
+    inputmode="numeric"
+    enterkeyhint="done"
+    autocomplete="one-time-code"
+    spellcheck={false}
+>
+```
+
+These are the browser's own attributes, with types. A [Field](/zero/docs/components/field/#checking-the-input)
+turns a failed `pattern` or `required` into a message.
+
 ### Read-only and disabled
 
 ```tsx
@@ -150,12 +215,22 @@ renders `data-disabled` on every part.
 | `label` | `label` | — | `disabled`, `invalid`, `required` | `for` the input's id. Offers `visuallyHidden`. Inside `root`. |
 | `control` | `div` | — | `disabled`, `invalid`, `readonly`, `focus-visible`, `placeholder` | The field chrome. Mirrors the input's focus-visible so the ring draws on the box. Inside `root`. |
 | `input` | `input` | — | `disabled`, `invalid`, `required`, `readonly`, `focus-visible` | The native text input; carries `name`, `aria-invalid` and `aria-describedby`. Inside `control`. |
+| `adornment` | `span` | — | `disabled` | An icon. `data-placement` `start` or `end`. Inside `control`. |
+| `affix` | `span` | — | `disabled` | Text before or after the value. `data-placement` `start` or `end`. Inside `control`. |
+| `clear-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | `tabIndex=-1`, `aria-label` `Clear`. Rendered while there is text. Inside `control`. |
+| `visibility-trigger` | `button` | `on` \| `off` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-pressed`, `aria-label` `Show password`. Inside `control`. |
+| `outline` | `fieldset` | — | — | `aria-hidden`. A border that a design system can open for a floating label. Inside `control`. |
+| `notch` | `legend` | — | — | The opening. Inside `outline`. |
 
-Every part carries `data-scope="input"` and `data-part="<part>"`. There are no machine
-states — a text field has nothing to be open or checked about — only flags. The `control`
+Every part carries `data-scope="input"` and `data-part="<part>"`. Only the
+visibility button has states. The `control`
 box is the seam a design system styles: the `<input>` inside is meant to be transparent, and
 the `focus-visible` flag is published on both so the ring can draw on the box rather than the
 bare element. See [The anatomy contract](/zero/docs/anatomy-contract/).
+
+For a label that floats onto the border, `Input.Outline` publishes the label's width as
+`--input-label-inline-size`. Write it into `Input.Control` if your design system asks for it; Material
+does, the others ignore it.
 
 There is no `hidden-input` part. Checkbox, Switch and NumberInput post through a hidden mirror
 because their visible control is not a form control or not the canonical value; an
@@ -175,7 +250,11 @@ because their visible control is not a form control or not the canonical value; 
 | `form` | `string` | — | Associates the `<input>` with a `<form>` by id. |
 | `modelModifiers` | `ModelModifiers` | — | `trim`, `number`, `lazy`, `debounce` or your own, as on a bare `<input>`. |
 | `autocomplete` | `string` | — | Native autofill hint — `email`, `current-password`, `off`, … |
-| `maxlength` | `number` | — | Native `maxlength`. |
+| `minlength` / `maxlength` / `pattern` | `number` / `number` / `string` | — | The browser's own checks. |
+| `inputmode` / `enterkeyhint` | `InputMode` / `EnterKeyHint` | — | Which on-screen keyboard, and what its Enter key says. |
+| `spellcheck` / `autocapitalize` / `autocorrect` | `boolean` / `Autocapitalize` / `'on' \| 'off'` | — | Help while typing. |
+| `autofocus` | `boolean` | `false` | Focus the field when the page loads. |
+| `model:visible` | `boolean` | — | Two-way binding of whether a password is shown. With `defaultVisible` and `visibleChange`. |
 | `required` | `boolean` | `false` | Renders `required` and `data-required`; a wrapping Field's `required` also applies. |
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid`; a wrapping Field's `invalid` also applies. |
 | `readonly` | `boolean` | `false` | Renders `readonly` and `data-readonly`; a wrapping Field's `readonly` also applies. |
@@ -188,6 +267,14 @@ because their visible control is not a form control or not the canonical value; 
 `class`, and the forwarded HTML attributes (`Input.Label` refuses `id` — the input points at
 it). Each renders its part around its children. `Input.Label` also takes `visuallyHidden`
 (`boolean`), which renders `data-visually-hidden`.
+
+### `Input.Adornment`, `Input.Affix`
+
+`placement` (`'start'` or `'end'`), `class` and the forwarded HTML attributes.
+
+### `Input.ClearTrigger`, `Input.VisibilityTrigger`
+
+`label` (default `Clear` and `Show password`), `class`, and a slot that replaces the sign.
 
 ### `Input.Input`
 
@@ -210,7 +297,7 @@ specific to the element itself.
 ## Keyboard
 
 The platform's: text editing, Tab in and out, and native form submission on Enter inside a
-`<form>`. Zero adds nothing on top.
+`<form>`. In a `type="search"` field with text, Escape clears it.
 
 ## In the shipped design systems
 

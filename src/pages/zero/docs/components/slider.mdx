@@ -21,7 +21,7 @@ import { Slider } from '@sigx/zero/slider';
 ```
 
 `Slider` is a compound: `Slider.Root`, `Slider.Label`, `Slider.Control`, `Slider.Track`,
-`Slider.Range`, `Slider.Thumb`, `Slider.ValueText`. It is also re-exported from the
+`Slider.Range`, `Slider.Thumb`, `Slider.ThumbValue`, `Slider.ValueText`. It is also re-exported from the
 `@sigx/zero` root, together with `sliderAnatomy`, `useSliderContext` and the `SliderMark`
 type.
 
@@ -95,19 +95,55 @@ under the shared `name` — how multi-value fields post.
 ### Marks
 
 `marks` renders one positioned `mark` part per entry inside the track. A bare number is a
-tick; `{ value, label }` also renders the label text inside the part.
+tick; `{ value, label }` also renders the label text inside the part. A mark is `active` while it
+lies on the filled part.
+
+### When the drag ends
+
+`valueChange` fires on every step of a drag. To save or search only once, listen to `valueCommit`:
+
+```tsx
+<Slider.Root model={() => state.volume} onValueCommit={(volume) => save(volume)}>
+```
+
+It fires when a drag is released and after each key, if the value has changed.
+
+### Vertical
+
+```tsx
+<Slider.Root model={() => state.volume} orientation="vertical" class="tall">
+```
+
+```css
+.tall { --slider-length: 12rem; }
+```
+
+A vertical slider runs from the bottom to the top. `--slider-length` sets how long it is, in every
+shipped design system.
+
+### The value at the thumb
+
+```tsx
+<Slider.Thumb label="Maximum price">
+    <Slider.ThumbValue />
+</Slider.Thumb>
+```
+
+`Slider.ThumbValue` shows the thumb's own value, as `getValueText` writes it. The shipped design systems
+draw it as a bubble while the thumb is dragged or has the keyboard focus.
 
 ## Anatomy
 
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
-| `root` | `div` | — | `disabled`, `invalid`, `focus-visible` | Carries the variant axes and `data-orientation`. Publishes `--slider-percent`. |
+| `root` | `div` | — | `disabled`, `invalid`, `readonly`, `focus-visible` | Carries the variant axes and `data-orientation`. Publishes `--slider-percent`, `--slider-fraction` and, with several thumbs, `--slider-start-fraction`. |
 | `label` | `label` | — | `disabled` | `for` the control id. Inside `root`. |
-| `control` | `input` | — | `disabled`, `invalid`, `focus-visible`, `pressed` | `type="range"`; the scalar projection. Carries `name`, `min`, `max`, `step`, `aria-invalid`. |
-| `track` | `div` | — | `disabled` | The rail; `position: relative`. Pointer presses move the nearest thumb. |
+| `control` | `input` | — | `disabled`, `invalid`, `readonly`, `focus-visible`, `pressed` | `type="range"`; the scalar projection. Carries `name`, `min`, `max`, `step`, `aria-invalid`. |
+| `track` | `div` | — | `disabled`, `readonly` | The rail; `position: relative`. Pointer presses move the nearest thumb. |
 | `range` | `div` | — | `disabled` | The filled span, positioned with `inset-inline-start` and `inline-size` percents. Inside `track`. |
-| `thumb` | `div` | — | `disabled`, `pressed`, `focus-visible` | `role="slider"`, `tabIndex=0`, `aria-valuemin` / `aria-valuemax` / `aria-valuenow` / `aria-valuetext`, `aria-label`. Positioned with `inset-inline-start`. Inside `track`. |
-| `mark` | `span` | — | `disabled` | One per `marks` entry, positioned with `inset-inline-start`; carries the label text. Inside `track`. |
+| `thumb` | `div` | — | `disabled`, `readonly`, `pressed`, `focus-visible` | `role="slider"`, `tabIndex=0`, `aria-valuemin` / `aria-valuemax` / `aria-valuenow` / `aria-valuetext`, `aria-label`. Positioned with `inset-inline-start`. Inside `track`. |
+| `thumb-value` | `span` | — | `pressed`, `focus-visible` | The thumb's value; `aria-hidden`, since the thumb announces it. Inside `thumb`. |
+| `mark` | `span` | `active` \| `inactive` | `disabled` | One per `marks` entry, positioned with `inset-inline-start`; carries the label text. Inside `track`. |
 | `value-text` | `output` | — | — | `for` the control id; defaults to the value, or the values joined with an en dash. |
 | `hidden-input` | `input` | — | — | `type="hidden"`; one per value under `name`, rendered for array models only. |
 
@@ -116,7 +152,8 @@ projections — rules for parts a render does not include are inert there. Zero 
 `range`, `thumb` and `mark` absolutely with logical `inset-inline-start` percents, so RTL
 mirrors for free, and paints nothing: a recipe centres the thumb on its position with a
 negative `margin-inline-start` of half its own width, and owns every colour.
-`--slider-percent` tracks the highest value's fraction in both projections.
+`--slider-percent` tracks the highest value's fraction in both projections. `--slider-fraction` is the
+same from 0 to 1, and `--slider-start-fraction` the lowest value's.
 
 `data-pressed` is the only press-feedback flag on this scope: a drag is a long press with no
 one-shot, so the control and thumb carry `pressed` while the pointer is down — including
@@ -132,11 +169,16 @@ after it leaves the element, until a window-level release — and never `press-a
 | `model` | `number \| number[]` | — | Two-way binding of the value; an array selects the composed projection. |
 | `defaultValue` | `number \| number[]` | `min` | Initial value when uncontrolled. |
 | `valueChange` | event `(value: number \| number[])` | — | Fires whenever any value changes; same shape as the model. |
+| `valueCommit` | event `(value: number \| number[])` | — | Fires once a drag ends, and after each key, if the value changed. |
 | `min` | `number` | `0` | Lower bound. |
 | `max` | `number` | `100` | Upper bound. |
 | `step` | `number` | `1` | Quantisation; values are snapped to the step, anchored at `min`. |
+| `largeStep` | `number` | ten steps | The step of PageUp, PageDown and Shift with an arrow key. |
+| `minStepsBetweenThumbs` | `number` | `0` | How many steps neighbouring thumbs keep apart. |
+| `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Which way it runs. |
 | `name` | `string` | — | Form field name; on the native control, or one hidden input per value. |
 | `invalid` | `boolean` | `false` | Renders `data-invalid` and `aria-invalid`. |
+| `readonly` | `boolean` | `false` | Can be focused, but no key and no drag moves it. |
 | `disabled` | `boolean` | `false` | Inert; renders `data-disabled` on every part. |
 | `marks` | `readonly SliderMark[]` | `[]` | Ticks rendered as `mark` parts inside the track; `number \| { value, label? }`. |
 | `getValueText` | `(value: number, index: number) => string` | — | Per-thumb `aria-valuetext` — "$40", "40 percent". |
@@ -154,8 +196,12 @@ Field context (`disabled`, `invalid`, the control and label ids) is merged with 
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `index` | `number` | registration order | Which value this thumb drives. |
-| `label` | `string` | — | `aria-label`; a multi-thumb slider must name each thumb. |
+| `label` | `string` | the `Slider.Label` | `aria-label`; a multi-thumb slider must name each thumb. |
 | `class` | `string` | — | Extra classes. |
+
+### `Slider.ThumbValue`
+
+`class` and the forwarded HTML attributes. Its slot receives `{ value, index, text }`.
 
 ### `Slider.ValueText`
 
@@ -164,13 +210,13 @@ scalar value, or the values joined with an en dash.
 
 ## Keyboard
 
-The native control's keyboard is the platform's. Each composed thumb is its own tab stop:
+The native control takes the same keys. Each composed thumb is its own tab stop:
 
 | Key | Action |
 |---|---|
-| ArrowRight / ArrowUp | Increase by `step` (ArrowRight flips under RTL). |
-| ArrowLeft / ArrowDown | Decrease by `step` (ArrowLeft flips under RTL). |
-| PageUp / PageDown | Increase / decrease by ten steps. |
+| ArrowRight / ArrowUp | Increase by `step` (ArrowRight flips under RTL, unless vertical). |
+| ArrowLeft / ArrowDown | Decrease by `step` (ArrowLeft flips under RTL, unless vertical). |
+| PageUp / PageDown, Shift + an arrow key | Increase / decrease by `largeStep`. |
 | Home / End | Jump to `min` / `max`, clamped at the neighbouring thumb. |
 
 ## In the shipped design systems
