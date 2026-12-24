@@ -15,7 +15,7 @@ Most apps use a platform component and never call the core directly. Read this p
 ## The model
 
 - **The document is the tree.** An immutable mdast `Root` with structural sharing: an edit replaces the blocks it touches and their ancestors; every other block keeps its identity, so a view never re-renders or re-mounts it.
-- **Selections are key-addressed.** A `TextSelection` is `{ mode: 'text', anchor, head }` where each point is `{ key, offset }` inside a text block; a `BlockSelection` is `{ mode: 'block', anchorKey, headKey }` over contiguous sibling blocks. `textSelection(key, from, to?)` and `blockSelection(anchorKey, headKey?)` build them.
+- **Selections are key-addressed.** A `TextSelection` is `{ mode: 'text', anchor, head }` where each point is `{ key, offset }` inside a text block; a `BlockSelection` is `{ mode: 'block', anchorKey, headKey }` over contiguous sibling blocks. `textSelection(key, from, to?)` and `blockSelection(anchorKey, headKey?)` build them. A text selection can [span blocks](#selections-across-blocks).
 - **Text blocks are flat.** A surface edits a text block as `InlineFlat` — its text plus ranged spans, with atoms (images, mentions) occupying one U+FFFC character. The mapping is lossless both ways and comes from each node spec's [`inline` field](/richtext/docs/documents#the-flat-inline-model).
 - **Changes are transactions.** Invertible steps plus a selection and meta; `dispatch(tr)` applies one, records its inverse in history and bumps the editor's signals.
 
@@ -79,14 +79,45 @@ The commands split into a generic core — which never names a node type and rea
 |---|---|
 | Text | `splitBlock`, `insertHardBreak`, `joinBackward`, `joinForward`, `exitCode` |
 | Marks | `toggleStrong`, `toggleEmphasis`, `toggleDelete`, `toggleInlineCode`, `unsetLink` |
-| Block types | `setParagraph`, `setHeading1` … `setHeading6`, `setCodeBlock`, `insertThematicBreak` |
+| Block types | `setParagraph`, `setHeading1` … `setHeading6`, `toggleHeading1` … `toggleHeading6` (a heading of that level becomes a paragraph again), `setCodeBlock`, `insertThematicBreak` |
 | Lists | `toggleBulletList`, `toggleOrderedList`, `toggleTaskList`, `toggleTaskChecked`, `indentListItem`, `outdentListItem` |
 | Quotes | `wrapInBlockquote`, `liftOutOfBlockquote` |
-| Tables | `addRowBefore`, `addRowAfter`, `deleteRow`, `addColumnBefore`, `addColumnAfter`, `deleteColumn` |
+| Tables | `addRowBefore`, `addRowAfter`, `deleteRow`, `addColumnBefore`, `addColumnAfter`, `deleteColumn`, `goToNextCell`, `goToPrevCell`, `alignColumnLeft`, `alignColumnCenter`, `alignColumnRight`, `alignColumnNone` |
+| Tab key | `indentOrNextCell`, `outdentOrPrevCell` |
 | Blocks | `deleteBlock`, `duplicateBlock`, `moveBlockUp`, `moveBlockDown` |
-| Selection & focus | `escapeToBlockSelection`, `escapeToText`, `extendBlockSelectionUp`, `extendBlockSelectionDown`, `selectAll`, `focusUp`, `focusDown`, `focusStart`, `focusEnd`, `clear` |
+| Selection & focus | `escapeToBlockSelection`, `escapeToText`, `extendBlockSelectionUp`, `extendBlockSelectionDown`, `extendSelectionUp`, `extendSelectionDown`, `deleteRange`, `cutSelection`, `selectAll`, `focusUp`, `focusDown`, `focusStart`, `focusEnd`, `clear` |
 
 `splitBlock` is `chain(splitListItem, liftOutOfBlockquoteAtEnd, splitTextBlock)` and `joinBackward` is `chain(joinBackwardInList, liftOutOfBlockquoteAtStart, joinTextBackward)`; the parts are registered too.
+
+Some commands need a value, so they are functions that make one. Import these from `@sigx/richtext/editor`, or take them from its `commands` object:
+
+| Function | What it does |
+|---|---|
+| `commands.setLink(url, title?)` | Links the selection. With the caret in a link, changes that link. |
+| `moveBlocksTo(keys, index)` | Moves blocks that lie side by side to another place in the same parent. |
+| `replaceSelectedBlocks(blocks)` | Puts other blocks in place of the selected ones. |
+| `sequence(first, second)` | Two commands as one step in the history. |
+
+`linkAt(state, ctx)` tells you which link the caret is in, or `null`.
+
+## Formatting without a selection
+
+`toggleStrong` and the other mark commands work at a caret too: they are kept for the text typed next. `state.storedMarks` holds them, or `null`, and any move of the caret clears it. `toolbarState` counts them as active. A transaction can set them with `storedMarks`.
+
+## Selections across blocks
+
+`textRange(anchor, head)` makes a text selection between two points, also in different blocks. `isCrossBlock(selection)` tells you whether it does that.
+
+| Function | What it gives you |
+|---|---|
+| `orderedRange(state, selection)` | The two ends in document order: `from`, `to`, `forward`. |
+| `rangeBlocks(state, selection, ctx)` | Every block it touches, and which part of each. |
+| `normalizeTextRange(state, selection, ctx)` | The selection with tables taken whole: a range never ends inside a table it didn't start in. |
+| `comparePoints(index, a, b)` | Which of two points comes first. |
+
+Typing, Enter, Backspace and paste remove what is selected first. Marks, links and block types apply to every block in it. Escape turns it into a block selection.
+
+`copySelection(state, ctx)` gives you what a selection copies, as a document, and `blocksToRoot(state, keys, ctx)` does it for a list of blocks.
 
 ## Keymap
 
@@ -96,9 +127,9 @@ The commands split into a generic core — which never names a node type and rea
 |---|---|
 | `Enter` / `Shift-Enter` / `Mod-Enter` | `splitBlock` / `insertHardBreak` / `exitCode` |
 | `Backspace` / `Delete` | `joinBackward` / `joinForward` |
-| `Tab` / `Shift-Tab` | `indentListItem` / `outdentListItem` |
+| `Tab` / `Shift-Tab` | Indent / outdent a list item; in a table, the next / previous cell |
 | `Mod-b` / `Mod-i` / `Mod-e` / `Mod-Shift-x` | Strong / emphasis / inline code / strikethrough |
-| `Mod-Alt-0` … `Mod-Alt-6` | Paragraph, headings 1–6 |
+| `Mod-Alt-0` … `Mod-Alt-6` | Paragraph, headings 1–6 (on again: back to a paragraph) |
 | `Mod-Shift-7` / `8` / `9` | Ordered / bullet / task list |
 | `Mod-Shift-.` | Blockquote |
 | `Mod-z` / `Mod-Shift-z` / `Mod-y` | Undo / redo / redo |
@@ -168,7 +199,9 @@ A `TriggerSpec` has a `char` (or a `pattern`), an optional `debounce`, `onQuery(
 
 ## Toolbar state
 
-`toolbarState(state, ctx, history)` derives a `ToolbarState` — `activeMarks`, `blockType`, `attrs`, `ancestors`, `listKind`, `inBlockquote`, `canUndo`, `canRedo`, `mode` — and a `ToolbarItem` is `{ id, label?, icon?, group?, isActive?(tb), isEnabled?(tb), run(tc) }`. `defaultToolbarItems` is the neutral set every platform shares: bold, italic, strike, inline code, link, H1–H3, paragraph, bullet / ordered / task list, quote, code block, divider, table, undo and redo.
+`toolbarState(state, ctx, history)` derives a `ToolbarState` — `activeMarks`, `blockType`, `attrs`, `ancestors`, `listKind`, `inBlockquote`, `canUndo`, `canRedo`, `mode`, `multiBlock` — and a `ToolbarItem` is `{ id, label?, icon?, group?, shortcut?, isActive?(tb), isEnabled?(tb), run(tc) }`. `shortcut` is only for showing (`'Mod-b'`); the keymap binds the key. `defaultToolbarItems` is the neutral set every platform shares: bold, italic, strike, inline code, link, H1–H3, paragraph, bullet / ordered / task list, quote, code block, divider, table, undo and redo.
+
+`tc.ui?.openLinkEditor?.()` opens the host's own form for a link, where it has one.
 
 ## Hosting the editor on a platform
 
@@ -178,5 +211,10 @@ The core owns block structure; a platform implements two surfaces and renders th
 - A **`CodeSurface`** edits one code block (a `<textarea>`).
 
 Every cross-block behaviour — Enter, Backspace at the start, Delete at the end, arrows off the first or last line, Tab, Escape — reaches the core as a **boundary** event (`BoundaryKey`), which it answers by running its keymap. `createInlineBridge` / `createCodeBridge` connect a surface to the editor with echo suppression and the IME contract.
+
+Two things a native host adds itself:
+
+- **Marks at a caret:** give the bridge `storedMarks: () => editor.state.storedMarks`. Without it, Mod-b without a selection has no effect on the typed text.
+- **Copy:** pass `copySelection(state, ctx)` to `editor.clipboard(root)` and put the flavours on the clipboard.
 
 `@sigx/richtext/testing` ships `createFakeInlineSurface` / `createFakeCodeSurface` and `runInlineSurfaceConformance(harness)` — the suite the DOM surface, the Lynx surface and the fake all pass. Run it against yours.

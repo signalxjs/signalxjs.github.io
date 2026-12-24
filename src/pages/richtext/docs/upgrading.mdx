@@ -1,0 +1,50 @@
+---
+title: Upgrading
+description: "What to change in your code when you update @sigx/richtext to 0.6"
+layout: docs
+category: Getting Started
+order: 25
+---
+
+# Upgrading
+
+## To 0.6
+
+**Use 0.6.1 or later.** It fixes a security problem with links in read-only editors that 0.3.0 to 0.6.0 have ([advisory](https://github.com/signalxjs/richtext/security/advisories/GHSA-239q-xxf7-2pg5)).
+
+Update all `@sigx/richtext*` packages together. Most apps have nothing to change. Three things can concern you:
+
+### You draw toolbar buttons yourself
+
+`renderToolbarItem`, and `renderItem` on `EditorToolbar`, get `(item, info)` instead of `(item, tb, run)`.
+
+```tsx
+// 0.5
+renderToolbarItem={(item, tb, run) => <button onClick={run}>{item.label}</button>}
+
+// 0.6
+renderToolbarItem={(item, info) => <button type="button" {...info.attrs} onClick={info.run}>{item.label}</button>}
+```
+
+`tb` is `info.tb` now. **Spread `info.attrs` onto the button:** the arrow keys find the toolbar's buttons by it. See [Your own buttons and menus](/richtext/docs/dom-editor#your-own-buttons-and-menus).
+
+### Heading buttons toggle
+
+H1, H2 and H3 in the toolbar, and Mod-Alt-1 to 6, turn a heading of that level back into a paragraph. Before, pressing again did nothing. The commands `setHeading1` to `setHeading6` still only set. Bind those if you want the old behaviour:
+
+```tsx
+<RichTextEditor format={markdownFormat} keymap={{ 'Mod-Alt-1': 'setHeading1' }} />
+```
+
+### You build an `EditorState` yourself
+
+It needs `storedMarks`, which is `null` for none. `createState` and `makeState` fill it in. This is for hosts of the [editor core](/richtext/docs/editor); an app that uses `RichTextEditor` never does it.
+
+### Good to know
+
+- Bold and the other marks now work [without a selection](/richtext/docs/dom-editor#writing). On a native host that needs [one line](/richtext/docs/editor#hosting-the-editor-on-a-platform).
+- [`@sigx/richtext-zero`](/richtext/docs/zero-editor) is new.
+
+## From `@sigx/markdown`
+
+See [Coming from `@sigx/markdown`](/richtext/docs/installation#coming-from-sigxmarkdown).

@@ -1,0 +1,128 @@
+---
+title: Zero editor
+description: "ZeroRichTextEditor from @sigx/richtext-zero — a finished rich text editor drawn with Zero components, in the look of your design system, with a rich, split and source view"
+layout: docs
+category: Guides
+order: 85
+---
+
+# Zero editor
+
+<p class="lede">An editor that looks finished: toolbar with icons, menus, a view of the source beside it. It is drawn with <a href="/zero/docs/overview/">Zero</a> components, so it takes the look of the design system your app loads.</p>
+
+## Install
+
+```bash
+pnpm add @sigx/richtext @sigx/richtext-zero @sigx/richtext-markdown @sigx/richtext-html @sigx/zero @sigx/zero-basic
+```
+
+Any `@sigx/zero-*` design system works in place of `@sigx/zero-basic`. Leave `@sigx/richtext-html` out if you don't need HTML.
+
+## Use it
+
+```tsx
+import '@sigx/zero/css';
+import '@sigx/zero-basic/css';     // the look
+import '@sigx/richtext-zero/css';  // the editor's layout
+import { component, signal } from 'sigx';
+import { ZeroRichTextEditor } from '@sigx/richtext-zero';
+import { createSlashPlugin } from '@sigx/richtext/editor';
+import { markdownFormat } from '@sigx/richtext-markdown';
+import { markdownPreset } from '@sigx/richtext-markdown/editor';
+import { htmlFormat } from '@sigx/richtext-html';
+import { htmlPreset } from '@sigx/richtext-html/editor';
+
+const plugins = [markdownPreset, htmlPreset, createSlashPlugin()];
+
+export const Notes = component(() => {
+    const note = signal({ md: '# Design notes\n\nWrite here.' });
+
+    return () => (
+        <ZeroRichTextEditor
+            title="Design notes"
+            format={markdownFormat}
+            formats={[markdownFormat, htmlFormat]}
+            model:source={() => note.md}
+            plugins={plugins}
+        />
+    );
+});
+```
+
+- **Three views.** Rich is the editor, source shows the text behind it, and split shows both. The source can be read and copied, not edited.
+- **Formats.** `note.md` is always in `format`, here markdown. `formats` is what the source view can show.
+- **Another look.** Load another design system's CSS and the editor changes with the rest of your app. There is nothing to set on the editor.
+
+## Props
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `format` | `DocumentFormat` | required | What `source` is read and written in. |
+| `formats` | `readonly DocumentFormat[]` | `[format]` | What the source view can show. |
+| `model:source` | `string` | — | Two-way binding of the text. |
+| `defaultSource` | `string` | — | The first text, without a binding. |
+| `plugins` | `readonly RichTextPlugin[]` | — | The same [plugins](/richtext/docs/plugins) as `RichTextEditor`. |
+| `views` | `readonly ('rich' \| 'split' \| 'source')[]` | all three | The views to choose from. With one, there is no switch. |
+| `model:view` | `'rich' \| 'split' \| 'source'` | — | Two-way binding of the view. |
+| `defaultView` | `'rich' \| 'split' \| 'source'` | — | The first view, without a binding. |
+| `title` | `string` | — | A title above the editor. |
+| `docFont` | `'skin' \| 'serif'` | `'skin'` | The document's font: the design system's, or a serif. |
+| `toolbar` | `boolean \| 'top' \| 'bottom'` | `'top'` | Where the toolbar is. |
+| `toolbarItems` | `readonly ToolbarItem[]` | `zeroToolbarItems()` | The toolbar's items. |
+| `floatingToolbar` | `boolean \| readonly ToolbarItem[]` | `true` | The toolbar over the selection. |
+| `blockHandles` | `boolean` | `true` | The handles beside the blocks. |
+| `statusBar` | `boolean` | `true` | The bar under the editor. |
+| `readOnly` / `placeholder` / `autofocus` | | — | As on `RichTextEditor`. |
+| `onChange` | `(e) => void` | — | `{ source, document, transaction }` after every change. |
+| `onReady` | `(controller) => void` | — | Gives you the [controller](/richtext/docs/dom-editor#controller). |
+
+The toolbar has no buttons from your plugins by itself. Pass them, or buttons of your own, to `zeroToolbarItems`:
+
+```tsx
+toolbarItems={zeroToolbarItems([{ id: 'save', label: 'Save', run: () => save() }])}
+```
+
+## Only the parts
+
+The buttons and menus also fit a plain [`RichTextEditor`](/richtext/docs/dom-editor), when you want a layout of your own:
+
+```tsx
+import { component } from 'sigx';
+import { RichTextEditor } from '@sigx/richtext/editor/dom';
+import { markdownFormat } from '@sigx/richtext-markdown';
+import {
+    renderZeroBlockMenuItem, renderZeroLinkPopover, renderZeroSuggestion,
+    renderZeroToolbarGroup, renderZeroToolbarItem, zeroToolbarItems,
+} from '@sigx/richtext-zero';
+
+const items = zeroToolbarItems();
+
+export const Comment = component(() => () => (
+    <RichTextEditor
+        format={markdownFormat}
+        toolbar="bottom"
+        toolbarItems={items}
+        renderToolbarItem={renderZeroToolbarItem}
+        renderToolbarGroup={renderZeroToolbarGroup}
+        renderLinkPopover={renderZeroLinkPopover}
+        renderBlockMenuItem={renderZeroBlockMenuItem}
+        renderSuggestion={renderZeroSuggestion}
+    />
+));
+```
+
+It needs the same three CSS files.
+
+- **`SourcePane`** is the source view on its own: `<SourcePane source={text} format={markdownFormat} />`.
+- **`highlightSource(text, formatId)`** splits markdown or HTML into coloured pieces, line by line, for a view of your own.
+- **`<ZeroIcon name="bold" />`** draws one of the editor's icons. `ICONS` lists them.
+
+## Styling
+
+The buttons, inputs and menus are Zero parts, styled by the design system. The layout around them has the scope `richtext-zero`:
+
+```css
+[data-scope="richtext-zero"][data-part="root"] { min-height: 30rem; }
+```
+
+The parts are `root`, `header`, `title`, `switches`, `toolbar`, `panes`, `rich`, `source`, `status` and a few inside those.

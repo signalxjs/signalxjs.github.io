@@ -29,6 +29,8 @@ const note = signal({ md: '# Hi' });
 
 The editor knows no syntax. `format` is what the `source` model and the controller read and write with; a format's preset in `plugins` (`markdownPreset`) brings the input rules and the clipboard flavour. Without `markdownPreset` the editor still reads and writes markdown source, but typing `# ` does not make a heading.
 
+For an editor that looks finished without any CSS of your own, use [`ZeroRichTextEditor`](/richtext/docs/zero-editor).
+
 ## Props
 
 | Prop | Type | Description |
@@ -44,9 +46,14 @@ The editor knows no syntax. `format` is what the `source` model and the controll
 | `containers` | `Record<string, ContainerView>` | Extra container views by block type, over the standard and plugin ones. |
 | `toolbar` | `boolean \| 'top' \| 'bottom'` | `true` / `'top'` renders the toolbar above the content, `'bottom'` below, `false` none. Default `true`. |
 | `toolbarItems` | `readonly ToolbarItem[]` | Base items (default: `defaultToolbarItems`). |
-| `renderToolbarItem` | `(item, tb, run) => JSXElement` | Render each toolbar button yourself. |
-| `renderSuggestion` | `(item, active) => JSXElement` | Render each suggestion row yourself. |
-| `blockHandles` | `boolean` | The ⋮⋮ handle that opens the block menu. Default `true`. |
+| `toolbarLabel` | `string` | The toolbar's accessible name. Default `'Formatting'`. |
+| `floatingToolbar` | `boolean \| readonly ToolbarItem[]` | A [toolbar over the selection](#a-toolbar-over-the-selection). Default `false`. |
+| `renderToolbarItem` | `(item, info) => JSXElement` | [Draw each toolbar button yourself](#your-own-buttons-and-menus). |
+| `renderToolbarGroup` | `(group, children) => JSXElement` | Draw the box around a group of buttons. |
+| `renderLinkPopover` | `(info) => JSXElement` | Draw what is in the link popover. |
+| `renderBlockMenuItem` | `(item, info) => JSXElement` | Draw each row of the block menu. |
+| `renderSuggestion` | `(item, active) => JSXElement` | Draw each suggestion row. |
+| `blockHandles` | `boolean` | The ⋮⋮ handle: click it for the block menu, drag it to move the block. Default `true`. |
 | `readOnly` | `boolean` | Read-only mode. |
 | `placeholder` | `string` | Placeholder for an empty document. |
 | `autofocus` | `boolean` | Focus on mount. |
@@ -89,13 +96,49 @@ List, list item and blockquote wrappers are **container views** (`standardContai
 
 Marks render as the element their spec's `html` hint names (`strong`, `em`, `del`, `code`, `a`), and read back with the aliases browsers insert on their own (`b` for `strong`); without a hint a mark is a `span[data-mark]`.
 
+## Writing
+
+**Bold, italic, strike and inline code** work without a selection too: press Mod-b, type, press it again to stop. Moving the caret ends it.
+
+**A heading button toggles.** Pressing H2, or Mod-Alt-2, on a heading of that level makes it a paragraph again.
+
+### Selecting across blocks
+
+Drag from one block into another, press Shift and an arrow key at a block's edge, or Shift-click another block. Typing, Enter, pasting, cutting and formatting then apply to everything that is selected. A table in between is selected as a whole.
+
+### Links
+
+Mod-k, or the toolbar's link button, opens a small form for the selected text. Enter sets the link, an empty address removes it, Escape cancels.
+
+With the caret in a link you see its address, which opens in a new tab, with Edit and Remove.
+
+### Tables
+
+- Tab and Shift-Tab go to the next and the previous cell. Tab in the last cell adds a row.
+- The up and down arrows stay in the column.
+- The table's block menu adds and removes rows and columns and aligns a column.
+
+### Moving blocks
+
+Drag a block by its handle, among the blocks beside it. When several blocks are selected, they move together. Copy and paste work on selected blocks as well: pasting replaces them.
+
+## A toolbar over the selection
+
+```tsx
+<RichTextEditor format={markdownFormat} floatingToolbar />
+```
+
+It shows bold, italic, strike, inline code and link above the selected text. Pass an array of toolbar items for your own set. It stays away in code, in a read-only editor, and while the link form or a suggestion list is open.
+
 ## Keyboard
 
 - **Enter** splits the block (a heading continues as a paragraph); **Shift-Enter** inserts a hard break.
 - **Backspace** at a block's start and **Delete** at its end join with the neighbour; in a list or quote they lift out first.
 - **Arrow keys** cross code and void blocks and move between blocks off the first / last line, keeping the horizontal position.
-- **Tab / Shift-Tab** indent and outdent list items, and indent inside code.
-- **Escape** selects the block; **Shift-Arrow** extends the block selection; **Backspace / Delete** removes selected blocks; copy and cut write every clipboard flavour.
+- **Tab / Shift-Tab** indent and outdent list items, move between table cells, and indent inside code.
+- **Mod-b / Mod-i / Mod-e / Mod-Shift-x / Mod-k** bold, italic, inline code, strikethrough and link.
+- **Shift-Arrow** in text extends the text selection, also into the next block.
+- **Escape** selects the block; **Shift-Arrow** then extends the block selection; **Backspace / Delete** removes selected blocks; copy and cut write every clipboard flavour.
 - **Mod-a** is progressive: the block's own text first, every block on the next press.
 - Clicking below the last block focuses its end.
 
@@ -104,7 +147,8 @@ Virtual keyboards and native format and history commands arrive through `beforei
 ## Chrome
 
 - **Toolbar** — `EditorToolbar`, `role="toolbar"`, over the core's `defaultToolbarItems` plus plugin items. Buttons carry `data-state="on|off"` and `disabled`.
-- **Block handles and menu** — the handle opens `BlockMenu` (`role="menu"`, roving focus): turn into, move up / down, duplicate, delete.
+- **Block handles and menu** — the handle opens `BlockMenu` (`role="menu"`, roving focus): turn into, move up / down, duplicate, delete; on a table also rows, columns and alignment.
+- **Link popover** — `LinkPopover`, under the selection.
 - **Suggestions** — `SuggestionPopup` (`role="listbox"`) is driven by trigger sessions while the caret stays in the surface.
 - **Slash commands** — `createSlashPlugin()` from `@sigx/richtext/editor`.
 - **Mentions** — `createDomMentionPlugin(options)`: the core mention plugin plus a DOM chip renderer (`renderChip`, default `mentionChip` — a `span` with `data-part="mention"` and `data-id`).
@@ -129,16 +173,83 @@ const tagPlugin = {
 };
 ```
 
+## Your own buttons and menus
+
+The editor keeps the behaviour: focus, arrow keys, placement, Escape. You draw what is inside.
+
+```tsx
+import { component, signal } from 'sigx';
+import { formatKeyName } from '@sigx/richtext/editor';
+import { RichTextEditor } from '@sigx/richtext/editor/dom';
+import { markdownFormat } from '@sigx/richtext-markdown';
+import { markdownPreset } from '@sigx/richtext-markdown/editor';
+
+const plugins = [markdownPreset];
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent);
+
+export const SkinnedEditor = component(() => {
+    const note = signal({ md: 'Some [linked](https://sigx.dev) text' });
+
+    return () => (
+        <RichTextEditor
+            format={markdownFormat}
+            plugins={plugins}
+            model:source={() => note.md}
+            toolbarLabel="Text"
+            renderToolbarItem={(item, { attrs, run }) => (
+                <button
+                    type="button"
+                    {...attrs}
+                    title={item.shortcut && formatKeyName(item.shortcut, { isMac }).join(' ')}
+                    onClick={run}
+                >
+                    {item.label}
+                </button>
+            )}
+            renderToolbarGroup={({ attrs }, children) => <span {...attrs}>{children}</span>}
+            renderBlockMenuItem={(item, { attrs }) => <button {...attrs}>{item.label}</button>}
+            renderLinkPopover={(link) => link.mode === 'edit' ? (
+                <form onSubmit={(e) => { e.preventDefault(); link.apply(); }}>
+                    <input {...link.inputAttrs} />
+                    <button type="submit">Save</button>
+                    <button type="button" onClick={link.cancel}>Cancel</button>
+                </form>
+            ) : (
+                <span>
+                    <a href={link.href} target="_blank" rel="noreferrer">{link.link?.url}</a>
+                    <button type="button" {...link.buttonAttrs} onClick={link.edit}>Edit</button>
+                    <button type="button" {...link.buttonAttrs} onClick={link.remove}>Remove</button>
+                </span>
+            )}
+        />
+    );
+});
+```
+
+**Spread the `attrs` you get onto your button.** They hold the tab stop, and they keep the caret in the text when the button is pressed.
+
+| Hook | What you get |
+|---|---|
+| `renderToolbarItem(item, info)` | `item.label`, `icon`, `shortcut`; `info.active`, `enabled`, `run()`, `attrs` and `tb`, the [toolbar state](/richtext/docs/editor#toolbar-state). Used by both toolbars. |
+| `renderToolbarGroup(group, children)` | `group.name`, `index`, `count`, `attrs`. |
+| `renderLinkPopover(info)` | `mode` (`'edit'` or `'view'`), `link`, `href`, `readOnly`, `apply(url?)`, `remove()`, `edit()`, `cancel()`, `inputAttrs`, `buttonAttrs`. |
+| `renderBlockMenuItem(item, info)` | `item.label`, `icon`, `group` (`'turn'`, `'table'` or `'block'`); `info.run()` and `attrs`, which already run the item on click. |
+
+`href` is the address after a safety check, and `undefined` for one that isn't allowed, such as `javascript:`. Link to that one, not to `link.url`.
+
+`formatKeyName('Mod-Shift-z', { isMac })` gives the keys as people read them: `['⌘', '⇧', 'Z']` or `['Ctrl', 'Shift', 'Z']`.
+
 ## Styling
 
 No CSS ships. Every element carries `data-scope` and `data-part`; the repository playground's `editor.css` is the reference stylesheet.
 
 | Scope | Parts |
 |---|---|
-| `richtext-editor` | `root`, `content`, `block`, `handle`, `inline`, `code`, `code-header`, `code-lang`, `code-body`, `void`, `blockquote`, `container`, `list`, `list-item`, `task-check`, `table`, `table-row`, `table-cell`, `live`, `mention` |
+| `richtext-editor` | `root`, `content`, `block`, `handle`, `inline`, `code`, `code-header`, `code-lang`, `code-body`, `void`, `blockquote`, `container`, `list`, `list-item`, `task-check`, `table`, `table-row`, `table-cell`, `live`, `mention`, `bubble` (the toolbar over the selection), `drop-indicator` (where a dragged block lands) |
 | `richtext-toolbar` | `root`, `group`, `item` |
 | `richtext-block-menu` | `root`, `item`, `label`, `separator` |
 | `richtext-suggest` | `root`, `list`, `item`, `empty`, `loading` |
+| `richtext-link` | `root` (with `data-mode="edit"` or `"view"`), `form`, `input`, `apply`, `remove`, `edit`, `url` |
 
 State goes in `data-state` (`on` / `off` on toolbar items, `open` on the menu and popup) and boolean flags in bare attributes: `data-selected` on selected blocks, `data-empty` on an empty text block (style your placeholder with it), `data-readonly`, and `data-active` on the highlighted suggestion. Blocks also carry `data-type` (the node type) and `data-key`.
 

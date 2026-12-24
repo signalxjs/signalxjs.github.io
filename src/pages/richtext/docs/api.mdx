@@ -1,6 +1,6 @@
 ---
 title: API reference
-description: "Every export of @sigx/richtext, @sigx/richtext-markdown, @sigx/richtext-html and @sigx/richtext-shiki, grouped by entry point"
+description: "Every export of @sigx/richtext, @sigx/richtext-markdown, @sigx/richtext-html, @sigx/richtext-zero and @sigx/richtext-shiki, grouped by entry point"
 layout: docs
 category: Reference
 order: 200
@@ -10,7 +10,7 @@ import { PkgVersion } from '@/components/PkgVersion';
 
 # API reference
 
-<p class="lede">Exports grouped by entry point. <code>@sigx/richtext</code> <PkgVersion npm="@sigx/richtext" /> — the four packages share one version line.</p>
+<p class="lede">Exports grouped by entry point. <code>@sigx/richtext</code> <PkgVersion npm="@sigx/richtext" /> — the five packages share one version line.</p>
 
 ## `@sigx/richtext`
 
@@ -54,15 +54,16 @@ Platform-free: runs on the web, on Lynx and in the terminal.
 | Export | Description |
 |---|---|
 | `createEditor`, `Editor`, `EditorOptions`, `EditorListener` | [The editor instance](/richtext/docs/editor#createeditor) |
-| `EditorState`, `EditorSelection`, `TextSelection`, `BlockSelection`, `textSelection`, `blockSelection`, `createState`, `selectionRange`, `selectionEquals`, … | State and selections |
+| `EditorState`, `EditorSelection`, `TextSelection`, `BlockSelection`, `textSelection`, `blockSelection`, `textRange`, `isCrossBlock`, `comparePoints`, `createState`, `selectionRange`, `selectionEquals`, … | State and selections |
+| `orderedRange`, `rangeBlocks`, `normalizeTextRange`, `normalizeSelection`, `sliceDoc`, `OrderedRange`, `RangeBlock` | [Selections across blocks](/richtext/docs/editor#selections-across-blocks) |
 | `Step`, `applyStep`, `invertStep`, `Transaction`, `transaction`, `applyTransaction`, `mapSelection` | Steps and transactions |
 | `createHistory`, `History`, `HistoryOptions` | Undo history |
 | `toFlat`, `toInline`, `sliceFlat`, `spliceFlat`, `concatFlat`, `marksAt`, `addMark`, `removeMark`, `toggleFlatMark`, `mergeAdjacent`, `flatEquals` | The flat inline model |
-| `commands` (namespace), `commandRegistry`, `chain`, `selectedBlockKeys`, `Command`, `CommandContext`, `CommandName`, `Dispatch` | [Commands](/richtext/docs/editor#commands) |
-| `baseKeymap`, `resolveKeymap`, `runKeymap`, `keyName`, `normalizeKeyName`, `Keymap` | [Keymap](/richtext/docs/editor#keymap) |
+| `commands` (namespace), `commandRegistry`, `chain`, `sequence`, `overRange`, `selectedBlockKeys`, `blocksToRoot`, `replaceSelectedBlocks`, `moveBlocksTo`, `copySelection`, `linkAt`, `LinkAt`, `Command`, `CommandContext`, `CommandName`, `Dispatch` | [Commands](/richtext/docs/editor#commands) |
+| `baseKeymap`, `resolveKeymap`, `runKeymap`, `keyName`, `keyNames`, `normalizeKeyName`, `formatKeyName`, `KeyPlatform`, `Keymap` | [Keymap](/richtext/docs/editor#keymap) |
 | `InputRule`, `EnterRule`, `applyInputRules`, `applyEnterRules`, `triggerChars` | [Input rules](/richtext/docs/editor#input-rules) |
 | `PasteData`, `pickPasteFormat` | [Paste](/richtext/docs/editor#paste-and-clipboard) |
-| `toolbarState`, `defaultToolbarItems`, `ToolbarItem`, `ToolbarState`, `ToolbarContext` | Toolbar items |
+| `toolbarState`, `defaultToolbarItems`, `ToolbarItem`, `ToolbarState`, `ToolbarContext`, `ToolbarUi` | Toolbar items |
 | `createTriggerSessionManager`, `placeSuggestionPopup`, `TriggerSpec`, `TriggerItem`, `TriggerSession`, `TriggerSelectApi` | [Trigger sessions](/richtext/docs/editor#trigger-sessions) |
 | `EditorPlugin`, `EditorPluginSlice`, `ClipboardWriter`, `editorSlice` | [The editor slice](/richtext/docs/editor#plugins) |
 | `createSlashPlugin`, `SlashPluginOptions`, `SlashItem`, `turnIntoCommand`, `filterMenu` | Slash commands |
@@ -76,13 +77,14 @@ Platform-free: runs on the web, on Lynx and in the terminal.
 | `RichTextEditor`, `RichTextEditorProps`, `RichTextEditorController`, `RichTextEditorChange` | [The web block editor](/richtext/docs/dom-editor) |
 | `BlockView`, `InlineBlock`, `CodeBlockEditor` | Block components |
 | `standardContainerViews`, `defaultContainerView`, `ContainerView` | Container views |
-| `EditorToolbar`, `BlockMenu`, `SuggestionPopup` | Chrome |
+| `EditorToolbar`, `FloatingToolbar`, `FLOATING_TOOLBAR_ITEMS`, `BlockMenu`, `LinkPopover`, `SuggestionPopup` | Chrome |
+| `ToolbarRenderItem`, `ToolbarRenderGroup`, `ToolbarItemInfo`, `ToolbarGroupInfo`, `LinkPopoverRender`, `LinkPopoverInfo`, `BlockMenuRenderItem`, `BlockMenuItemInfo`, `SuggestionRenderItem` | [Your own buttons and menus](/richtext/docs/dom-editor#your-own-buttons-and-menus) |
 | `createEditorView`, `useEditorView` | The view context |
 | `createDomInlineSurface`, `createDomCodeSurface` | The DOM surfaces |
 | `renderInline`, `readInline`, `offsetToPoint`, `pointToOffset`, `caretClientRect`, `onEdgeLine`, `pointFromClient`, … | DOM mapping and caret helpers |
 | `createDomMentionPlugin`, `mentionChip`, `DomMentionOptions` | Mentions with a DOM chip |
 | `domEditorSlice`, `pluginAtomRenderers`, `pluginContainerViews` | Read plugins' `editor.dom` slices |
-| `EDITOR_SCOPE`, `TOOLBAR_SCOPE`, `BLOCK_MENU_SCOPE`, `SUGGEST_SCOPE`, `editorPart`, `toolbarPart`, `blockMenuPart`, `suggestPart` | The styling seam |
+| `EDITOR_SCOPE`, `TOOLBAR_SCOPE`, `BLOCK_MENU_SCOPE`, `SUGGEST_SCOPE`, `LINK_SCOPE`, `editorPart`, `toolbarPart`, `blockMenuPart`, `suggestPart`, `linkPart`, `scopedPart` | The styling seam |
 
 ## `@sigx/richtext/testing`
 
@@ -120,6 +122,19 @@ Platform-free: runs on the web, on Lynx and in the terminal.
 | `tokenize`, `buildTree`, `textOf`, `HtmlNode`, `HtmlElement`, `HtmlText`, `HtmlToken` | Tokenizer and tree |
 
 `@sigx/richtext-html/editor`: `htmlPreset`.
+
+## `@sigx/richtext-zero`
+
+| Export | Description |
+|---|---|
+| `ZeroRichTextEditor`, `ZeroRichTextEditorProps`, `EditorViewMode` | [The editor](/richtext/docs/zero-editor) |
+| `renderZeroToolbarItem`, `renderZeroToolbarGroup`, `renderZeroSuggestion`, `renderZeroLinkPopover`, `renderZeroBlockMenuItem` | [The parts on their own](/richtext/docs/zero-editor#only-the-parts) |
+| `zeroToolbarItems`, `blockTypeItem`, `blockTypeOf`, `BLOCK_TYPES`, `BLOCK_TYPE_ID`, `BlockTypeOption` | The toolbar's items |
+| `SourcePane`, `SourcePaneProps`, `FORMAT_NAMES`, `formatName` | The source view |
+| `highlightSource`, `highlightMarkdown`, `highlightHtml`, `Token`, `TokenKind`, `Line` | Its highlighter |
+| `ICONS`, `ZeroIcon`, `hasIcon` | The icons |
+| `titleOf`, `ShortcutKeys`, `ariaKeyShortcuts`, `isMacPlatform`, `BLOCK_HINTS` | Helpers for your own renderers |
+| `ZERO_SCOPE`, `zeroPart`, `ZeroPart` | The styling seam |
 
 ## `@sigx/richtext-shiki`
 
