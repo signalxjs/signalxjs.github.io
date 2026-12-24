@@ -64,6 +64,10 @@ app.use(zeroPlugin());
 
 Client-only apps can skip the plugin — the fallback singleton only needs uniqueness.
 
+`idToken(value)` turns any text into something that is safe in an id. References such as
+`aria-controls` are split at spaces, so an id made from the value `New York` needs it. Different values
+never give the same token. Use it on both sides, for the `id` and for what points at it.
+
 ## Lists, roving focus and typeahead
 
 `createListController()` is the registration primitive for anything with items: each item
@@ -275,6 +279,26 @@ export const PeekPopup = component<Define.Slot<'default'>>(({ slots }) => {
 
 Set `mirrorsAxes: true` on the popup in the [anatomy](/zero/docs/anatomy-contract/), so that the kit
 writes the design system's axis rules for it.
+
+## Effects in a mount hook
+
+sigx stops the effects of a component when it goes away, but only those made during setup. An `effect`
+made inside `onMounted` runs on. `mountScope()`, called during setup, gives you a function to run them
+in:
+
+```tsx
+import { component, effect, onMounted, type Define } from 'sigx';
+import { mountScope } from '@sigx/zero/behaviors';
+
+export const Meter = component<Define.Prop<'value', number, true>>(({ props }) => {
+    let el: HTMLElement | null = null;
+    const scoped = mountScope();
+    onMounted(() => scoped(() => {
+        effect(() => { el?.style.setProperty('--meter', String(props.value)); });
+    }));
+    return () => <div ref={(node: HTMLElement | null) => { el = node; }} />;
+});
+```
 
 ## Focus
 

@@ -1,0 +1,139 @@
+---
+title: Combining components
+description: "How to make one element do two jobs in @sigx/zero — a Button that opens a menu and has a tooltip — with asChild and lend"
+layout: docs
+category: Concepts
+order: 44
+---
+
+# Combining components
+
+<p class="lede">An icon button that has a tooltip and opens a menu is three components, but it has to
+be one `<button>`. Two props do that: `asChild` hands a part's behavior out, and `lend` takes it
+in.</p>
+
+## The rule
+
+`asChild` stops a part from rendering an element of its own. Its slot gets what the element would have
+had: attributes, handlers and a ref. Give that to what you render instead:
+
+- to an **HTML element**, by spreading it: `<button {...p}>`
+- to a **zero component**, with `lend`: `<Button.Root lend={p}>`
+
+```tsx
+import { component } from 'sigx';
+import { Button } from '@sigx/zero/button';
+import { Tooltip } from '@sigx/zero/tooltip';
+
+const ArchiveButton = component(() => () => (
+    <Tooltip.Root>
+        <Tooltip.Trigger asChild>
+            {(p) => (
+                <Button.Root lend={p} variant="ghost" aria-label="Archive" onClick={() => console.log('archived')}>
+                    🗄️
+                </Button.Root>
+            )}
+        </Tooltip.Trigger>
+        <Tooltip.Popup>Archive the conversation</Tooltip.Popup>
+    </Tooltip.Root>
+));
+```
+
+Spreading onto a component does not work: the ref gets lost, so the tooltip would not know where to
+open. TypeScript reports it.
+
+## Three in one
+
+A part that takes `lend` can hand it on with `asChild`. This is a menu button with a tooltip, and one
+`<button>` in the page:
+
+```tsx
+import { component } from 'sigx';
+import { Button } from '@sigx/zero/button';
+import { Menu } from '@sigx/zero/menu';
+import { Tooltip } from '@sigx/zero/tooltip';
+
+const MoreActions = component(() => () => (
+    <Menu.Root onSelect={(item) => console.log(item)}>
+        <Tooltip.Root>
+            <Tooltip.Trigger asChild>
+                {(t) => (
+                    <Menu.Trigger asChild lend={t}>
+                        {(m) => <Button.Root lend={m} variant="ghost" aria-label="More actions">⋯</Button.Root>}
+                    </Menu.Trigger>
+                )}
+            </Tooltip.Trigger>
+            <Tooltip.Popup>More actions</Tooltip.Popup>
+        </Tooltip.Root>
+        <Menu.Popup>
+            <Menu.Item value="rename">Rename</Menu.Item>
+            <Menu.Item value="delete">Delete…</Menu.Item>
+        </Menu.Popup>
+    </Menu.Root>
+));
+```
+
+## A button that closes a dialog
+
+```tsx
+<Dialog.Close asChild value="save" onClick={(e) => { if (!save()) e.preventDefault(); }}>
+    {(p) => <Button.Root lend={p} color="primary">Save and close</Button.Root>}
+</Dialog.Close>
+```
+
+`preventDefault()` in the `onClick` of `Dialog.Close` keeps the dialog open. In the `onClick` of the
+Button it is too late: the dialog has closed by then.
+
+## A context menu on a card
+
+```tsx
+<Menu.Root onSelect={(item) => act(item)}>
+    <Menu.ContextTrigger asChild>
+        {(p) => <Card.Root lend={p}>…</Card.Root>}
+    </Menu.ContextTrigger>
+    <Menu.Popup>…</Menu.Popup>
+</Menu.Root>
+```
+
+No wrapper is rendered around the card, so its place in a grid stays as it was.
+
+## What the element becomes
+
+The element belongs to the component that renders it, the Button in most of these examples:
+
+- **It looks like that component.** Set `color`, `size` and `variant` there. On the part that is lent,
+  they throw.
+- **Handlers run in order**, from the outside in: the tooltip's, the menu's, the Button's.
+- **ARIA is joined.** The Button has the menu's `aria-expanded` and the tooltip's `aria-describedby`.
+  An `id` or `role` that both set, with different values, throws.
+- **Disable the component that renders.** With `loading`, or `disabled focusableWhenDisabled`, the
+  Button does not open the menu, but its tooltip still shows.
+
+## Which parts take part
+
+| | |
+|---|---|
+| Hand out with `asChild`, and take `lend` | `Tooltip.Trigger`, `HoverCard.Trigger`, `Menu.Trigger`, `Menu.ContextTrigger`, `Popover.Trigger`, `Popover.Close`, `Dialog.Trigger`, `Dialog.Close`, `Dialog.Cancel`, and `Collapsible.Trigger` with `native={false}` |
+| Take `lend` | `Button.Root`, `Box`, `Card.Root` |
+
+Many other parts have `asChild`. Those are for an element of your own.
+
+## Often you need neither
+
+A trigger is a button already, with your handlers and your label on it:
+
+```tsx
+<Tooltip.Root>
+    <Tooltip.Trigger aria-label="Archive" onClick={archive}>🗄️</Tooltip.Trigger>
+    <Tooltip.Popup>Archive the conversation</Tooltip.Popup>
+</Tooltip.Root>
+```
+
+The triggers of Tooltip, Dialog, Popover, Drawer, Menu and Hover Card take `onClick`, `onKeydown`,
+`onFocus` and `onBlur`, and so do the parts that close a Dialog, Popover or Drawer. On a trigger, your
+handler runs after the part's own: in the `onClick` of a `Dialog.Trigger` the dialog is already open.
+On a part that closes, `onClick` runs first, so `preventDefault()` can stop it. While the part is
+`disabled`, none of them runs.
+
+To make a part of your own that takes `lend`, see
+[Building your own component](/zero/docs/ecosystem-components/#a-part-that-can-be-combined).
