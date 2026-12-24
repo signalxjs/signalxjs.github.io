@@ -176,9 +176,9 @@ declare const __SIGX_SHOW_UNRELEASED__: boolean | undefined;
  * writing any other section, and dev shows the layout as it will ship,
  * including `server` sitting beside `actors` in the backend group.
  *
- * Deliberately NOT `import.meta.env.DEV`: that is **true during the SSG's
- * prerender step**, so gating on it renders the area into the static HTML that
- * ships. `command === 'serve'` in vite.config.ts is the signal that actually
+ * Deliberately NOT `import.meta.env.DEV`: that follows NODE_ENV, so a build
+ * with another NODE_ENV would render the area into the HTML that ships.
+ * `command === 'serve'` in vite.config.ts is the signal that actually
  * distinguishes serving from building.
  */
 const SHOW_UNRELEASED =
