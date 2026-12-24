@@ -42,8 +42,23 @@ for await (const event of session.subscribe({ epoch: 0, seq: 0 })) {
 This gives you the events so far and then the new ones, until the session closes. Without an argument, you only get the new ones.
 
 - Each event has an `epoch` and a `seq`. `seq` counts up by one. `epoch` goes up when a session is resumed. To continue where you stopped, pass the last two you saw.
-- **A session keeps its last 2,000 events.** Each piece of text is one, so a few long answers fill it. Subscribe early, or keep the transcript. For now, starting from `{ epoch: 0, seq: 0 }` after that [leaves out the beginning](https://github.com/signalxjs/ai/issues/227) without an error.
+- **A session keeps its last 2,000 events.** Each piece of text is one, so a few long answers fill it. What is older is gone, see below.
 - A turn can begin without a prompt from you. Claude Code does that when a job in the background has finished. You only see it through `subscribe()`.
+
+If the events you ask for are gone, `subscribe` fails with a `ReplayGapError`. Its `oldest` is where you can still start:
+
+```ts
+import { ReplayGapError } from '@sigx/ai-agent';
+
+try {
+    for await (const event of session.subscribe({ epoch: 0, seq: 0 })) save(event);
+} catch (error) {
+    if (!(error instanceof ReplayGapError)) throw error;
+    for await (const event of session.subscribe(error.oldest)) save(event);
+}
+```
+
+To miss nothing, subscribe when you open the session, or keep the transcript.
 
 ## The events
 

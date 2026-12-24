@@ -28,15 +28,12 @@ export const AgentChat = component<{ session: AgentSession }>(({ props, signal }
         draft.text = '';
     };
 
-    // Only questions of the turn that runs now
-    const questions = () => view.requests.filter((request) =>
-        !view.turn?.stopReason && request.turnId === view.turn?.turnId);
-
     const answer = (request: OpenRequest, outcome: 'allow' | 'deny') =>
         view.respond(request.requestId, { type: 'permission', outcome, scope: 'once' });
 
     return () => (
         <div>
+            {view.truncated && <p>The beginning of this conversation is missing.</p>}
             {view.messages.filter((message) => !message.parentCallId).map((message) => (
                 <div key={message.id}>
                     <strong>{message.role === 'user' ? 'You' : 'Agent'}</strong>
@@ -44,7 +41,7 @@ export const AgentChat = component<{ session: AgentSession }>(({ props, signal }
                 </div>
             ))}
 
-            {questions().map((request) => (
+            {view.requests.map((request) => (
                 <Question
                     key={request.requestId}
                     request={request}
@@ -107,6 +104,7 @@ function inputOf(messages: readonly { parts: readonly AgentPart[] }[], callId?: 
 | `config` | Settings and their choices |
 | `agents`, `agentTree` | Sub-agents, as a list and as a tree |
 | `error` | The last error. It stays, also after a turn that went well. |
+| `truncated` | `true` if a part of the conversation is missing. An agent session keeps its [last 2,000 events](/ai/docs/agent-events/#follow-the-whole-session). |
 | `live`, `connected` | If it follows the session, and if the connection is up |
 | `capabilities` | What the agent can do. Only for a remote session; otherwise ask `agent.capabilities`. |
 | `transcript` | The whole [transcript](/ai/docs/agent-events/#make-messages-from-it) |
@@ -125,7 +123,6 @@ When the component unmounts, it stops following. **The session goes on.** Close 
 
 ## Good to know
 
-- **Show questions from the running turn only**, as above. For now, a question can [stay in `requests`](https://github.com/signalxjs/ai/issues/230) after its turn was stopped.
 - **Look at the questions, not at `state`.** While a sub-agent asks, `state` can still be `'running'`.
 - An agent can also ask [questions with choices](/ai/docs/agent-permissions/#questions-with-choices). Then `request.kind` is `'input'`, and you answer with `{ type: 'input', answers }`. The component above only knows yes and no.
 - A `reasoning` part can stay empty. Some agents say that they think, but not what.
