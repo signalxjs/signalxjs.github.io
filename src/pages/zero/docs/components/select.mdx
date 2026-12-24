@@ -229,6 +229,54 @@ typeahead and the arrow keys walk straight past them.
 <Select.Root items={fruits} model={() => state.fruit} model:open={() => state.open} />
 ```
 
+### A clear button
+
+`clearable` adds a button that empties the selection. It is there while something is selected, and
+gives the focus back to the trigger:
+
+```tsx
+<Select.Root items={fruits} clearable model={() => state.fruit} />
+```
+
+By hand, write `Select.ClearTrigger` beside `Select.Trigger`.
+
+### Long lists
+
+With thousands of options, let the list render only the ones near the scroll position:
+
+```tsx
+import { component } from 'sigx';
+import { Select } from '@sigx/zero/select';
+import { virtualListbox } from '@sigx/zero/virtual-listbox';
+
+const zones = Intl.supportedValuesOf('timeZone');
+
+const TimeZone = component(({ signal }) => {
+    const state = signal({ zone: null as string | null });
+
+    return () => (
+        <Select.Root
+            items={zones}
+            itemGroup={(zone) => zone.split('/')[0]}
+            virtual={virtualListbox}
+            model={() => state.zone}
+            placeholder="Time zone…"
+        />
+    );
+});
+```
+
+- The keyboard and typeahead reach every option, rendered or not, and screen readers hear how many
+  there are.
+- The popup needs a limited height. Zero gives it one, `min(20rem, 60vh)`, which your design system
+  or your own CSS can replace. Leave the options without margins.
+- An option is measured once it is rendered. Until then it counts as `estimateItemSize`, 36 px.
+- Groups work too. Their headings are `group-heading` parts then, not `group-label`.
+- Only `items` can be windowed. Options written by hand are always all rendered.
+
+The code comes along only when you import `virtualListbox`. For a list of your own, use
+[`createVirtualList`](/zero/docs/behaviors/#long-lists).
+
 ### Naming the trigger
 
 `role="combobox"` prohibits name-from-content, so the value or placeholder text inside the
