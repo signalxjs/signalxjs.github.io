@@ -239,6 +239,124 @@ single mode it sets the value and closes. A custom value posts like any other. `
 typed for string models only: hand-written items, string items, or an `itemValue` that returns a
 string.
 
+### Help while typing
+
+By default typing only narrows the list. The highlight, and with it Enter, waits for an arrow
+key. Three props change that:
+
+- **`autoHighlight`** highlights the first match, so Enter picks it. An empty field has no
+  highlight, and Enter submits the form. With `allowCustom`, text that matches nothing is still
+  committed as it is.
+- **`inlineComplete`** also completes the text in the input: type `ba` and it reads `banana`, with
+  the added part selected. Enter or Tab picks it, Backspace or Escape takes the added part away.
+  `model:inputValue` holds only what was typed. For a single selection.
+- **`openOnClick`** opens the list when the input is clicked. Otherwise the button, an arrow key
+  or typing does.
+
+```tsx
+<Combobox.Root items={fruits} autoHighlight openOnClick model={() => state.fruit} />
+```
+
+### Leaving the field
+
+When the list closes or the focus leaves, the text is brought in line with the value:
+
+| | Text that was not picked |
+|---|---|
+| single | The label of the current choice comes back. Emptied text clears the value. |
+| `allowCustom` | The text becomes the value. |
+| `multiple` | The text is dropped; the tags are the value. |
+
+`clearable` adds a button that empties value and text. It is for the pointer. On the keyboard,
+Escape does the same while the list is closed.
+
+### Mentions and commands in a text box
+
+With `trigger`, the combobox completes a word inside a text box of yours, such as `@ada` in a
+message. Put the `Textarea` or the `Input` into the root:
+
+```tsx
+import { component } from 'sigx';
+import { caretAnchor } from '@sigx/zero/behaviors';
+import { Combobox } from '@sigx/zero/combobox';
+import { Textarea } from '@sigx/zero/textarea';
+
+const people = [
+    { id: 'u1', name: 'Ada' },
+    { id: 'u2', name: 'Grace' },
+    { id: 'u3', name: 'Linus' },
+];
+
+const Composer = component<{ onSend?: (text: string, mentioned: string[]) => void }>(({ props, signal }) => {
+    const state = signal({ text: '', mentioned: [] as string[] });
+    const send = () => {
+        props.onSend?.(state.text, state.mentioned);
+        state.text = '';
+        state.mentioned = [];
+    };
+
+    return () => (
+        <Combobox.Root
+            trigger="@"
+            anchor={caretAnchor}
+            items={people}
+            itemKey={(p) => p.id}
+            itemLabel={(p) => p.name}
+            onInsert={({ value }) => { state.mentioned = [...state.mentioned, value.id]; }}
+        >
+            <Textarea.Root model={() => state.text} minRows={1} maxRows={8}>
+                <Textarea.Label>Message</Textarea.Label>
+                <Textarea.Textarea
+                    placeholder="Write, or @ someone…"
+                    onKeydown={(event) => {
+                        if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+                        event.preventDefault();
+                        send();
+                    }}
+                />
+            </Textarea.Root>
+        </Combobox.Root>
+    );
+});
+```
+
+- **When it opens:** at an `@` at the start of the text or after a space. The rest of the word is
+  the search. A space, or Escape, closes the list. An `@` inside `me@example.com` does nothing.
+- **Keys:** while the list is open, the arrow keys, Enter, Tab and Escape belong to it, and your
+  `onKeydown` doesn't see them. So Enter sends only when the list is closed.
+- **Picking** replaces the word with the trigger, the label and a space, as one step of undo. The
+  `insert` event tells you `{ value, label, text }`. There is no selection: `model` stays
+  untouched, and only the text box is posted. If someone deletes the name again, no event says so;
+  check the text when you send.
+- **`anchor={caretAnchor}`** opens the list beside the `@`. Without it, the list opens at the edge
+  of the text box. Give the text box a width: in one that only fits its text, 0.18 can open the
+  list a line too low ([zero#607](https://github.com/signalxjs/zero/issues/607)).
+
+`itemInsert` decides what is inserted, for example an id in place of the name. It is inserted as
+returned, so add the space yourself:
+
+```tsx
+<Combobox.Root
+    trigger="@"
+    items={people}
+    itemKey={(p) => p.id}
+    itemLabel={(p) => p.name}
+    itemInsert={({ label, value }) => `@[${label}](${value.id}) `}
+>
+```
+
+For commands, use `trigger="/"` around an `Input`. For several triggers, pass a regular expression.
+It is matched up to the caret, and its first group is the search: `/(?:^|\s)[@#](\w*)/`.
+
+Hand-written options go into a `Combobox.Popup` of your own, next to the text box. Bind
+`model:inputValue` for a list from a server: it holds the word after the trigger.
+
+### Long lists
+
+`virtual={virtualListbox}` renders only the options near the scroll position. See
+[Select](/zero/docs/components/select/#long-lists); it works the same here, also with tags and
+`trigger`.
+
 ### In a form
 
 With a `name`, the root renders a real, visually hidden `<select>` with the selection in it, so
@@ -331,7 +449,10 @@ What `model`, `defaultValue` and `valueChange` carry follows the other props:
 | `invalid` | `boolean` | `false` | Renders `aria-invalid` and `data-invalid`. |
 | `readonly` | `boolean` | `false` | The input is `readOnly`; no key and no button changes the value. |
 | `disabled` | `boolean` | `false` | Inert; renders `data-disabled`. Never posts. |
-| `trigger` | `string \| RegExp` | — | Trigger mode: complete a token such as `@name` inside the `Textarea` or `Input` you put in the root. Used with `anchor`, `itemInsert` and the `insert` event. |
+| `trigger` | `string \| RegExp` | — | [Complete a word](#mentions-and-commands-in-a-text-box), such as `@name`, inside the `Textarea` or `Input` you put in the root. |
+| `anchor` | `TextAnchor` | the text box | With `trigger`: where the list opens. `caretAnchor` from `@sigx/zero/behaviors` puts it at the word. |
+| `itemInsert` | `(detail) => string` | trigger, label, space | With `trigger`: the text a pick inserts. Gets `{ item, value, key, label, prefix, query }`. |
+| `insert` | event `{ value, label, text }` | — | With `trigger`: fires when a pick has been inserted. |
 | `placement` | `Placement` | `'bottom-start'` | Preferred popup side and alignment. |
 | `collisionPadding` | `number` | `8` | Space, in px, the popup keeps from the viewport's edges. |
 | `alignOffset` | `number` | `0` | Offset, in px, along the control from a `-start` / `-end` alignment. |
