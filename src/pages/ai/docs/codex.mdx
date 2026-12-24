@@ -1,0 +1,84 @@
+---
+title: Codex
+description: "Run Codex CLI from your code with @sigx/ai-agent-codex-cli: install, sandbox and approvals, sub-agents, adding to a running turn"
+layout: docs
+category: Agent adapters
+order: 320
+---
+
+# Codex
+
+<p class="lede">`codexCli()` runs Codex as an agent. It starts `codex app-server` and talks to it.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API. The adapter is tested against a scripted stand-in for Codex, not the real program.
+
+```bash
+pnpm add @sigx/ai @sigx/ai-agent @sigx/ai-agent-codex-cli
+npm install -g @openai/codex
+codex login
+```
+
+Instead of signing in, you can set `OPENAI_API_KEY`.
+
+```ts
+import { allowReadOnly, firstMatch } from '@sigx/ai-agent';
+import { allowCategories, denyOutside } from '@sigx/ai-agent/coding';
+import { codexCli } from '@sigx/ai-agent-codex-cli';
+
+const agent = codexCli();
+const session = await agent.session({
+    cwd,
+    interactive: false,
+    sandbox: 'read-only',
+    policy: firstMatch(denyOutside(cwd), allowCategories(['read', 'search']), allowReadOnly),
+});
+
+const { output } = await session.prompt('Review the last commit.', { output: { schema: Review } }).result;
+await agent.dispose();
+```
+
+## What your policy doesn't see
+
+**A policy is not a sandbox.** Codex decides what it asks about:
+
+- **Without a `policy`**, Codex asks when it thinks it should. It can run commands and change files in its folder without a question. Always give it a policy.
+- **With a `policy`**, it runs commands that it trusts by itself, and asks about the rest.
+- The adapter doesn't switch off your own Codex settings. What they allow wasn't checked.
+
+What you can do:
+
+| | |
+|---|---|
+| `sandbox: 'read-only'` | It can't write files. The best choice if it only has to look. |
+| `sandbox: 'workspace-write'` | It can write in its folder. The default. |
+| `sandbox: 'danger-full-access'` | No sandbox |
+| `approvalPolicy: 'untrusted'` | It asks about everything except commands it trusts. The default if you give a policy. |
+| `approvalPolicy: 'on-request'` | It asks when it thinks it should. The default without a policy. |
+| `approvalPolicy: 'never'` | It never asks |
+
+The sandbox is Codex's own and holds even where your policy isn't asked. Use both.
+
+## Options
+
+For a session: `cwd` (required), `model`, `system`, `tools`, `sandbox`, `approvalPolicy`, `effort` for how much it thinks, and `resume` with `fork`.
+
+For `codexCli()`:
+
+| | |
+|---|---|
+| `command` | Another program than `codex`, or its full path |
+| `env`, `passEnv` | More environment variables: with a value, or by name. `passEnv` replaces the default, `['OPENAI_API_KEY', 'CODEX_HOME']`. |
+| `transport` | `{ readable, writable }` to a Codex server that already runs |
+
+## Change settings later
+
+`session.configure()` takes `model`, `effort`, `approvalPolicy` and `sandbox`. They count from the next turn. Don't let a visitor [change them](/ai/docs/remote-agents/#what-a-visitor-can-do).
+
+## Good to know
+
+- **You can add to a running turn** by calling `prompt` again. Codex can refuse that, for example when the turn is just ending. Then you get an `error` event with `recoverable: true`, and the turn goes on without it.
+- **Your tools run in your process.** Codex asks your policy before each one.
+- **Its sub-agents show up** like [any others](/ai/docs/sub-agents/#what-they-did), with their own text, tool calls and tokens. `cancel({ agentId })` stops one. A sub-agent can go on after the turn that started it has ended.
+- **You can't define sub-agents** for it with `agents`.
+- Its commands are tool calls named `shell`, and its edits are named `apply_patch`.
+- A prompt can have text and images, but no files.

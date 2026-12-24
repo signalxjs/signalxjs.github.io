@@ -1,0 +1,73 @@
+---
+title: GitHub Copilot
+description: "Run GitHub Copilot CLI from your code with @sigx/ai-agent-copilot-cli: install, sign-in, permissions and options"
+layout: docs
+category: Agent adapters
+order: 330
+---
+
+# GitHub Copilot
+
+<p class="lede">`copilotCli()` runs GitHub Copilot CLI as an agent, through GitHub's Copilot SDK.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API. The adapter is tested against a scripted stand-in, not the real program.
+
+```bash
+pnpm add @sigx/ai @sigx/ai-agent @sigx/ai-agent-copilot-cli @sigx/ai-agent-node @github/copilot-sdk
+```
+
+The SDK brings the program along, for Linux, macOS and Windows. To sign in, run `copilot login`, set `COPILOT_GITHUB_TOKEN` or `GH_TOKEN`, or pass `gitHubToken`.
+
+```ts
+import { allowReadOnly, firstMatch } from '@sigx/ai-agent';
+import { allowCategories, denyOutside } from '@sigx/ai-agent/coding';
+import { copilotCli } from '@sigx/ai-agent-copilot-cli';
+import { buildChildEnv } from '@sigx/ai-agent-node';
+
+const agent = copilotCli({ env: buildChildEnv() });
+const session = await agent.session({
+    cwd,
+    interactive: false,
+    policy: firstMatch(denyOutside(cwd), allowCategories(['read', 'search']), allowReadOnly),
+});
+
+const { stopReason } = await session.prompt('Review the last commit.').result;
+await agent.dispose();
+```
+
+**Set `env`, as above.** Without it, Copilot gets all your environment variables, also keys that have nothing to do with it. `buildChildEnv()` picks the few that a program needs, on each system. If you sign in with a token, add it: `buildChildEnv({ extra: { GH_TOKEN: process.env.GH_TOKEN } })`.
+
+## What your policy doesn't see
+
+**A policy is not a sandbox.** Copilot decides what it asks about, with or without a policy:
+
+- It reads files in its folder without asking.
+- It asks about commands, writing files, web addresses, MCP tools, your own tools and what it wants to remember. If its own settings allow more wasn't checked.
+- What a command does. You see its text.
+
+What you can do: take tools away with `excludedTools`, or name the only ones it may have with `availableTools`. For work without a person, use a container.
+
+## Options
+
+For a session:
+
+| | |
+|---|---|
+| `cwd` | The folder it works in. Required. |
+| `additionalDirectories` | More folders |
+| `model`, `reasoningEffort` | Also with `session.configure()` |
+| `system` | Your instructions, added to Copilot's own |
+| `tools` | Your own tools |
+| `agents` | [Sub-agents](/ai/docs/sub-agents/#define-them-for-a-session) that it may start |
+| `availableTools`, `excludedTools` | Which of its tools it has |
+| `mcpServers` | MCP servers it should use |
+| `provider` | Your own model and key. Then it needs no GitHub sign-in. |
+
+For `copilotCli()`: `env`, `gitHubToken`, `useLoggedInUser`, `cliPath` for your own copy of the program, `baseDirectory` for its settings and sessions, `models` and `logLevel`.
+
+## Good to know
+
+- **No typed results, no fork, and no prompt during a turn.** That fails with `SessionBusyError`.
+- **You see its sub-agents, but can't stop one.** `cancel()` stops the whole turn.
+- **There is no `costUsd`.** Copilot counts premium requests, not money.
+- A prompt can only have text.

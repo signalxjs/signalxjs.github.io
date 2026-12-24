@@ -1,0 +1,91 @@
+---
+title: Gemini, Cursor and other ACP agents
+description: "Run any program that speaks the Agent Client Protocol with @sigx/ai-agent-acp: presets, files and commands, permissions"
+layout: docs
+category: Agent adapters
+order: 340
+---
+
+# Gemini, Cursor and other ACP agents
+
+<p class="lede">The [Agent Client Protocol](https://agentclientprotocol.com) is a common language for coding agents. `acp()` runs any program that speaks it.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API. The adapter is tested against a scripted stand-in, not the real programs.
+
+```bash
+pnpm add @sigx/ai @sigx/ai-agent @sigx/ai-agent-acp
+npm install -g @google/gemini-cli
+```
+
+```ts
+import { allowReadOnly, firstMatch } from '@sigx/ai-agent';
+import { allowCategories, denyOutside } from '@sigx/ai-agent/coding';
+import { acp, gemini } from '@sigx/ai-agent-acp';
+
+const agent = acp(gemini());
+const session = await agent.session({
+    cwd,
+    interactive: false,
+    policy: firstMatch(denyOutside(cwd), allowCategories(['read', 'search']), allowReadOnly),
+});
+
+const { stopReason } = await session.prompt('Review the last commit.').result;
+await agent.dispose();
+```
+
+## Presets
+
+| Preset | Starts | Install |
+|---|---|---|
+| `gemini()` | `gemini --experimental-acp` | `npm i -g @google/gemini-cli` |
+| `cursor()` | `agent acp` | From [cursor.com/install](https://cursor.com/install). The npm package `cursor-agent` is something else. |
+| `copilotAcp()` | `copilot --acp` | `npm i -g @github/copilot` |
+| `claudeCodeAcp()` | `claude-agent-acp` | `npm i -g @agentclientprotocol/claude-agent-acp` |
+| `codexAcp()` | `codex-acp` | `npm i -g @agentclientprotocol/codex-acp` |
+
+For Claude Code, Codex and Copilot, [their own adapters](/ai/docs/coding-agents/#which-one) can do more.
+
+Each program uses its own sign-in. Its usual key also works, such as `GEMINI_API_KEY`, `CURSOR_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or `COPILOT_GITHUB_TOKEN`.
+
+To change a preset: `acp(gemini({ command: '/opt/gemini/bin/gemini' }))`. A program without one:
+
+```ts
+const agent = acp({ id: 'acp:my-agent', command: 'my-agent', args: ['--acp'], passEnv: ['MY_AGENT_KEY'] });
+```
+
+`passEnv` names the environment variables it gets besides the usual ones.
+
+## What your policy doesn't see
+
+**A policy is not a sandbox.** An ACP agent asks about a tool if it wants to. What it does without asking differs per program. We can't see it from here, and we haven't checked it for any of them.
+
+What you can do: look up how to limit that program itself, start it with those `args` or settings, and use a container when it works alone.
+
+## Files and commands through your app
+
+Most agents open files and run commands themselves. Some ask your app to do it. That is off by default:
+
+```ts
+const agent = acp({ ...cursor(), fs: { read: true, write: true }, terminal: true });
+```
+
+Then your process does the work, in the session's `cwd` and `additionalDirectories` only, and your policy is asked about each file and each command.
+
+**Only turn on what you need.** With `terminal`, the agent can run every program you allow, and its arguments can point anywhere.
+
+## What it can do
+
+The program says so when it starts. Before that, `agent.capabilities` shows the least. To know before you open a session:
+
+```ts
+await agent.connect();
+if (agent.capabilities.resume) { /* … */ }
+```
+
+- Asking for something it can't do ends with a `protocol_error`, for example an image it doesn't take, or your own `tools`.
+- Typed results, sub-agents and a prompt during a turn don't exist in the protocol.
+- If the program stops, the turn ends with `process_exited`.
+
+## Settings
+
+`session.configure()` changes what the program offers in `config`. `mode` is the session's mode, for example a plan mode. If the program has another setting with that name, it is called `acp:mode`.
