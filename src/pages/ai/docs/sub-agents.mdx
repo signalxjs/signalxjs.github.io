@@ -1,0 +1,119 @@
+---
+title: Sub-agents
+description: "Let an agent hand work to other agents, follow them, answer their questions, stop one, and add to a running turn"
+layout: docs
+category: Agents
+order: 260
+---
+
+# Sub-agents
+
+<p class="lede">An agent can hand a part of its work to another agent. The other one has its own instructions and tools, and gives back only its answer, so the first conversation stays short.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+## Define them for a session
+
+```ts
+import { allowReadOnly, allowTools, firstMatch } from '@sigx/ai-agent';
+
+const session = await agent.session({
+    interactive: false,
+    policy: firstMatch(allowTools(['reviewer']), allowReadOnly),
+    agents: {
+        reviewer: {
+            description: 'Checks a text for mistakes.',
+            prompt: 'You review texts. Be brief.',
+            tools: ['look_up'],
+            maxTurns: 4,
+        },
+    },
+});
+```
+
+The model gets a tool named `reviewer` and decides when to use it. `description` tells it when.
+
+- **Allow it by name.** Starting an agent is a tool call like any other, so `allowReadOnly` alone doesn't allow it.
+- `tools` are names of the session's own tools. Without it, the sub-agent gets all of them.
+- The sub-agent follows the same policy as the session.
+- `model` picks another model from the agent's [`models`](/ai/docs/model-agent/#switch-the-model). A name it doesn't know is ignored.
+- It doesn't see the conversation, only the task it gets.
+
+Which agents take `agents` is in [Capabilities](/ai/docs/agent-capabilities/) under `defineAgents`.
+
+## Turn any agent into a tool
+
+With `agentTool` you decide the input and the task, and the other agent can be a different one, such as Codex:
+
+```ts
+import { agentTool, allowReadOnly } from '@sigx/ai-agent';
+import { z } from 'zod';
+
+const review = agentTool(reviewer, {
+    name: 'review',
+    description: 'Review a text and rate it.',
+    input: z.object({ text: z.string() }),
+    output: z.object({ stars: z.number(), reason: z.string() }),
+    prompt: ({ text }) => `Rate this text:\n\n${text}`,
+    sessionOptions: { policy: allowReadOnly },
+});
+
+const agent = modelAgent({ model, tools: [review] });
+```
+
+**The policy of the session outside is not used inside.** Give the other agent its own in `sessionOptions`. Without one, `modelAgent` refuses its tools here, because `interactive` is `false`. Other agents [decide themselves](/ai/docs/agent-permissions/#what-a-policy-doesnt-see) what they ask about.
+
+`sessionOptions` is also where an agent such as Codex gets its `cwd`. Without `output`, the tool returns the other agent's text.
+
+## What they did
+
+Sub-agents are in the transcript:
+
+```ts
+import { agentMessages, agentsUsage, agentTree } from '@sigx/ai-agent';
+
+for (const { agent, children } of agentTree(transcript)) {
+    console.log(agent.title, agent.status, agent.output, children.length);
+    console.log(agentMessages(transcript, agent.agentId));
+}
+
+agentsUsage(transcript); // the tokens of all of them
+```
+
+`status` is `running`, `paused`, `completed`, `failed` or `cancelled`.
+
+**Their tokens and cost are not in the session's own `usage` and `costUsd`.** Add `agentsUsage(transcript)` for the total.
+
+`toUIMessages(transcript)` puts their words into the message that started them, marked with the sub-agent's name. `toUIMessages(transcript, { subagents: 'omit' })` leaves them out.
+
+## Answer and stop one
+
+A question from a sub-agent is a `request` like the others, with a `parentCallId`. Answer it with the same `session.respond()`. With `agentTool`, set `sessionOptions: { interactive: true }`, or it can't ask.
+
+```ts
+await session.cancel({ agentId: agent.agentId });
+```
+
+This stops one sub-agent. The turn goes on, and the model hears that it was stopped. Both need `subagents: 'control'` in the agent's capabilities.
+
+Take the ids from the events and the transcript. Ids from inside a sub-agent get a prefix, so don't build or shorten them.
+
+## Add to a running turn
+
+When you call `prompt` while a turn runs, `modelAgent` adds your text to that turn:
+
+```ts
+const turn = session.prompt('Check all incidents.');
+// a moment later
+const same = session.prompt('Start with the login one.');
+
+same.id === turn.id; // true
+```
+
+The model reads it before its next step and answers in a new message. If it has no step left, the text waits in the conversation until the next turn.
+
+An agent without the capability `steer` refuses it with a `SessionBusyError` in `turn.result`.
+
+## Next steps
+
+- [Show it on a page](/ai/docs/agent-ui/#show-sub-agents)

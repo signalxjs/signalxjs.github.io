@@ -129,7 +129,20 @@ Call them in a component's setup. The entry also exports `userMessage`, `createM
 An early version: a new minor version can change these.
 
 ```ts
-function modelAgent(options: { model: LanguageModel; tools?: AnyTool[]; system?: string; maxSteps?: number }): Agent
+function modelAgent(options: {
+    model: LanguageModel;
+    models?: LanguageModel[];          // others a session may use
+    tools?: AnyTool[];
+    system?: string;
+    maxSteps?: number;                 // default 5
+    maxTokens?: number;
+    temperature?: number;
+    providerOptions?: Record<string, unknown>;
+    store?: TranscriptStore;
+    pricing?: (usage: Usage) => number | undefined;
+    extensions?: ReducerExtension[];
+    id?: string;                       // default 'sigx'
+}): Agent
 
 interface Agent {
     id: string;
@@ -173,8 +186,46 @@ interface AgentTurn extends AsyncIterable<AgentEvent> {
 |---|---|
 | `allowReadOnly`, `allowTools`, `denyTools`, `allowAll`, `denyAll`, `firstMatch`, `rule` | [Permissions](/ai/docs/agent-permissions/) |
 | `createTranscript`, `reduceAgentEvent`, `toUIMessages`, `toChatStream` | [Events](/ai/docs/agent-events/#make-messages-from-it) |
+| `agentTool(agent, options)` | [An agent as a tool](/ai/docs/sub-agents/#turn-any-agent-into-a-tool) |
+| `agentTree`, `agentMessages`, `agentsUsage`, `childAgents`, `spawnedAgent`, `callerAgent`, `walkAgents` | [Sub-agents](/ai/docs/sub-agents/#what-they-did) in a transcript |
+| `memoryTranscriptStore()`, `memoryEventLog()` | Stores in memory, for tests |
 | `AgentError` | Has a `code`: `auth_required`, `rate_limited`, `context_exceeded`, `process_exited`, `provider_error` or `protocol_error` |
 | `SessionBusyError` | A prompt during a turn, for an agent without `steer` |
+
+### `@sigx/ai-agent/app`
+
+`useAgentSession(session, { from?, extensions?, onEvent?, onTurnEnd?, onError? })`: [what it returns](/ai/docs/agent-ui/#what-it-gives-you).
+
+### `@sigx/ai-agent/wire`
+
+```ts
+function serveSession(session: AgentSession, options: {
+    agentId: string;
+    capabilities: AgentCapabilities;
+    authorize?: (command: WireCommand, principal: unknown) => boolean | Promise<boolean>;
+    eventLog?: EventLogStore;          // for replay beyond the last 2,000 events
+    coalesce?: { maxDelayMs?: number; maxBytes?: number };
+    commandCacheSize?: number;
+    tailBufferSize?: number;
+}): ServedSession
+
+interface ServedSession {
+    sessionId: string;
+    head: { epoch: number; seq: number };
+    handleCommand(command: WireCommand, principal?: unknown): Promise<WireReply>;
+    events(from?, options?: { signal?: AbortSignal }): AsyncIterable<WireFrame>;
+    close(): Promise<void>;            // stops serving, keeps the session
+}
+
+function connectSession(
+    transport: { send(command: WireCommand): Promise<WireReply>; events(from?, options?): AsyncIterable<WireFrame> },
+    options?: { from?; bufferSize?: number; reconnect?: false | { maxAttempts?: number; backoffMs?: (attempt: number) => number } },
+): Promise<AgentSessionClient>
+```
+
+An `AgentSessionClient` is an `AgentSession` with `status`, `connected`, `capabilities`, `onStatusChange(listener)`, `reconnect()` and `disconnect()`. `RemoteCommandError` has `command` and `remote`.
+
+See [Remote agents](/ai/docs/remote-agents/).
 
 ## Providers
 

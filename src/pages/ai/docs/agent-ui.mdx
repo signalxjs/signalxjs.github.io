@@ -1,0 +1,171 @@
+---
+title: Show an agent on a page
+description: "useAgentSession keeps an agent's session as state for your components: messages, tool calls, questions and settings"
+layout: docs
+category: Agents
+order: 270
+---
+
+# Show an agent on a page
+
+<p class="lede">`useAgentSession` follows a session and keeps it as state. Your component shows the messages, asks the questions and sends the prompts. Only what changed renders again.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+The session usually runs on your server. [Remote agents](/ai/docs/remote-agents/) shows how the page gets it. For the component, there is no difference.
+
+```tsx
+import { component } from 'sigx';
+import type { AgentSession } from '@sigx/ai-agent';
+import { useAgentSession, type AgentPart, type OpenRequest } from '@sigx/ai-agent/app';
+
+export const AgentChat = component<{ session: AgentSession }>(({ props, signal }) => {
+    const draft = signal({ text: '' });
+    const view = useAgentSession(props.session);
+
+    const send = () => {
+        void view.prompt(draft.text);
+        draft.text = '';
+    };
+
+    // Only questions of the turn that runs now
+    const questions = () => view.requests.filter((request) =>
+        !view.turn?.stopReason && request.turnId === view.turn?.turnId);
+
+    const answer = (request: OpenRequest, outcome: 'allow' | 'deny') =>
+        view.respond(request.requestId, { type: 'permission', outcome, scope: 'once' });
+
+    return () => (
+        <div>
+            {view.messages.filter((message) => !message.parentCallId).map((message) => (
+                <div key={message.id}>
+                    <strong>{message.role === 'user' ? 'You' : 'Agent'}</strong>
+                    {message.parts.map((part, i) => <Part key={i} part={part} />)}
+                </div>
+            ))}
+
+            {questions().map((request) => (
+                <Question
+                    key={request.requestId}
+                    request={request}
+                    input={inputOf(view.messages, request.callId)}
+                    onAllow={() => answer(request, 'allow')}
+                    onDeny={() => answer(request, 'deny')}
+                />
+            ))}
+
+            {view.turn?.stopReason === 'error' && <p role="alert">The agent could not finish. Please try again.</p>}
+            {view.live && !view.connected && (
+                <p role="alert">No connection. <button type="button" onClick={() => view.reconnect()}>Connect</button></p>
+            )}
+
+            <form onSubmit={(event) => { event.preventDefault(); send(); }}>
+                <input model={() => draft.text} aria-label="Message" />
+                <button>Send</button>
+                {(view.state === 'running' || view.state === 'awaiting') && <button type="button" onClick={() => view.cancel()}>Stop</button>}
+            </form>
+        </div>
+    );
+});
+
+const Part = component<{ part: AgentPart }>(({ props }) => () => {
+    const { part } = props;
+    if (part.type === 'text') return <p>{part.text}</p>;
+    if (part.type === 'tool') return <p><code>{part.name}</code>: {part.status}</p>;
+    if (part.type === 'reasoning') {
+        if (part.text) return <details><summary>Thinking</summary>{part.text}</details>;
+        return part.done ? null : <p>Thinking…</p>;
+    }
+    return null;
+});
+
+const Question = component<{ request: OpenRequest; input: unknown; onAllow: () => void; onDeny: () => void }>(({ props }) => () => (
+    <div role="group" aria-label={`Allow ${props.request.toolName}?`}>
+        <p>The agent wants to use <code>{props.request.toolName}</code>:</p>
+        <pre>{JSON.stringify(props.input, null, 2)}</pre>
+        <button type="button" onClick={() => props.onAllow()}>Allow</button>
+        <button type="button" onClick={() => props.onDeny()}>Don't allow</button>
+    </div>
+));
+
+function inputOf(messages: readonly { parts: readonly AgentPart[] }[], callId?: string): unknown {
+    for (const { parts } of messages) {
+        for (const part of parts) if (part.type === 'tool' && part.callId === callId) return part.input;
+    }
+}
+```
+
+## What it gives you
+
+| | |
+|---|---|
+| `messages` | The messages, with `text`, `reasoning` and `tool` parts |
+| `state` | `'idle'`, `'running'`, `'awaiting'`, `'closed'` or `'error'` |
+| `turn` | The turn that runs, or the last one. When it is over, it has a `stopReason`. |
+| `requests` | Questions without an answer |
+| `usage`, `costUsd` | Tokens and cost so far |
+| `config` | Settings and their choices |
+| `agents`, `agentTree` | Sub-agents, as a list and as a tree |
+| `error` | The last error. It stays, also after a turn that went well. |
+| `live`, `connected` | If it follows the session, and if the connection is up |
+| `capabilities` | What the agent can do. Only for a remote session; otherwise ask `agent.capabilities`. |
+| `transcript` | The whole [transcript](/ai/docs/agent-events/#make-messages-from-it) |
+
+| | |
+|---|---|
+| `prompt(text)` | Start a turn. During a turn, it adds to it, if the agent has `steer`. |
+| `respond(requestId, decision)` | Answer a question |
+| `cancel()`, `cancelAgent(agentId)` | Stop the turn, or one sub-agent |
+| `configure({ model })` | Change a setting |
+| `reconnect()` | Try again after the connection was lost |
+
+They never throw. What goes wrong is in `error`, and goes to `onError`. Other options are `onEvent`, `onTurnEnd`, `extensions`, and `from: 'live'` to skip what happened before.
+
+When the component unmounts, it stops following. **The session goes on.** Close it with `session.close()`.
+
+## Good to know
+
+- **Show questions from the running turn only**, as above. In 0.2.3, a question can [stay in `requests`](https://github.com/signalxjs/ai/issues/230) after its turn was stopped.
+- **Look at the questions, not at `state`.** While a sub-agent asks, `state` can still be `'running'`.
+- An agent can also ask [questions with choices](/ai/docs/agent-permissions/#questions-with-choices). Then `request.kind` is `'input'`, and you answer with `{ type: 'input', answers }`. The component above only knows yes and no.
+- A `reasoning` part can stay empty. Some agents say that they think, but not what.
+- While the server renders the page, there are no messages. Following starts in the browser.
+
+## Show sub-agents
+
+```tsx
+{view.agentTree.map(({ agent }) => (
+    <p key={agent.agentId}>
+        {agent.title ?? agent.kind}: {agent.status}
+        {agent.status === 'running' && (
+            <button type="button" onClick={() => view.cancelAgent(agent.agentId)}>Stop</button>
+        )}
+    </p>
+))}
+```
+
+The messages of a sub-agent have a `parentCallId`, which is why the component above filters them out. `agentMessages(view.transcript, agent.agentId)` gives them for one sub-agent. Only show Stop if `subagents` is `'control'` in the [capabilities](/ai/docs/agent-capabilities/).
+
+## Change settings
+
+```tsx
+{view.config.map((option) => (
+    <label key={option.id}>
+        {option.label}
+        <select
+            value={option.current}
+            onChange={(event) => view.configure({ [option.id]: (event.target as HTMLSelectElement).value })}
+        >
+            {option.values.map((value) => (
+                <option key={value.id} value={value.id}>{value.label ?? value.id}</option>
+            ))}
+        </select>
+    </label>
+))}
+```
+
+Think about who sees this. For some agents, the settings include [what it may do without asking](/ai/docs/remote-agents/#what-a-visitor-can-do).
+
+## A complete example
+
+[`examples/agent`](https://github.com/signalxjs/ai/tree/main/examples/agent) in the repository has all of it: several sessions, forms for questions, sub-agents, settings, and a second tab that joins. It has a scripted agent, so it runs without a key.
