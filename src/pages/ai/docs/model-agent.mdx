@@ -1,0 +1,136 @@
+---
+title: Your own agent
+description: "modelAgent turns any model and your tools into an agent: keep sessions, switch the model, get typed results, count the cost"
+layout: docs
+category: Agents
+order: 250
+---
+
+# Your own agent
+
+<p class="lede">`modelAgent` runs a language model with your tools as an agent. It starts no program, so it works on a server, on edge platforms and in the browser.</p>
+
+> **Early version.** The agent packages are at 0.x. A new minor version can change the API.
+
+```ts
+import { modelAgent } from '@sigx/ai-agent';
+
+const agent = modelAgent({
+    model,
+    tools: [listIncidents, closeIncident],
+    system: 'You look after the incidents of our shop.',
+    maxSteps: 10,
+});
+```
+
+`model` is any model from [Models and keys](/ai/docs/providers/). `maxSteps` limits how many times it is asked in one turn, 5 by default. `maxTokens`, `temperature` and `providerOptions` go to the model.
+
+`session()` takes `tools` and `system` too. Its tools are added, and its `system` replaces the agent's.
+
+## A job without a person
+
+```ts
+import { allowReadOnly } from '@sigx/ai-agent';
+import { z } from 'zod';
+
+const Report = z.object({ summary: z.string(), urgent: z.boolean() });
+
+const session = await agent.session({ interactive: false, policy: allowReadOnly });
+const { stopReason, output, error } = await session.prompt('Report on the open incidents.', {
+    output: { schema: Report },
+}).result;
+
+if (stopReason !== 'end_turn') throw new Error(error?.message ?? stopReason);
+const report = Report.parse(output);
+```
+
+If the answer doesn't fit the schema, `stopReason` is `'error'`. `output` has the type `unknown`, so parse it to get your own.
+
+## Keep a session
+
+A session lives in memory. To continue it later, give the agent a store and save `session.ref`:
+
+```ts
+import { modelAgent, type TranscriptStore } from '@sigx/ai-agent';
+
+const store: TranscriptStore = {
+    load: async (id) => (await kv.get(`session:${id}`)) ?? undefined,
+    save: (id, transcript) => kv.put(`session:${id}`, transcript),
+};
+
+const agent = modelAgent({ model, tools, store });
+const session = await agent.session({ resume: savedRef });
+```
+
+The store is written after each turn. With it, the ref is only a name. Without one, the ref holds the whole conversation.
+
+- What was allowed for the session is still allowed after `resume`.
+- `{ resume: ref, fork: true }` copies the conversation into a new session, without what was allowed.
+- **Never take a ref from the browser.** Keep it on your server with the person it belongs to.
+
+`memoryTranscriptStore()` is a store for tests.
+
+You can also start from a conversation made with [`useChat`](/ai/docs/chat/):
+
+```ts
+const session = await agent.session({
+    resume: { agent: agent.id, v: 1, id: 'chat-1', data: { messages } },
+});
+```
+
+## In a chat
+
+With a store, one request can be one turn, and the page is a plain `useChat`:
+
+```ts
+export const chat = serverStream({
+    input: ChatInput,
+    handler: async function* ({ input, rq }) {
+        const user = await requirePrincipal<User>(rq);
+        const session = await agent.session({
+            resume: await loadRef(user.id),
+            interactive: false,
+            policy: allowReadOnly,
+            signal: rq.abortSignal,
+        });
+        await saveRef(user.id, session.ref);
+        try {
+            yield* toChatStream(session.prompt(messageText(input.messages.at(-1)!)));
+        } finally {
+            await session.close();
+        }
+    },
+});
+```
+
+`resume: undefined` starts a new session. `close()` only frees the memory; the store keeps the conversation. Here the agent remembers the conversation itself, and only takes the last message from the browser. That is safer than a chat where the browser sends everything.
+
+## Switch the model
+
+```ts
+const agent = modelAgent({ model: large, models: [small] });
+
+const session = await agent.session({ model: small.modelId });
+await session.configure?.({ model: large.modelId });
+```
+
+A session can use every model in `models`, and `model` is the default. A switch counts from the next turn. Another id throws.
+
+## Count the cost
+
+A model doesn't know its price. Tell the agent, and you get `costUsd` in the result and in the transcript:
+
+```ts
+const agent = modelAgent({
+    model,
+    pricing: ({ inputTokens = 0, outputTokens = 0 }) =>
+        (inputTokens * inputPrice + outputTokens * outputPrice) / 1_000_000,
+});
+```
+
+The function only sees the tokens, not which model was used. Agents that this one starts are counted [separately](/ai/docs/sub-agents/#what-they-did).
+
+## Next steps
+
+- [Sub-agents](/ai/docs/sub-agents/): let it hand out work
+- [Show it on a page](/ai/docs/agent-ui/)
