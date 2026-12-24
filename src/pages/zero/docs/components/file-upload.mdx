@@ -21,10 +21,10 @@ import { FileUpload } from '@sigx/zero/file-upload';
 ```
 
 `FileUpload` is a compound: `FileUpload.Root`, `FileUpload.Label`, `FileUpload.Trigger`,
-`FileUpload.Dropzone`, `FileUpload.ItemGroup`, `FileUpload.Item`, `FileUpload.ItemName`,
-`FileUpload.ItemSize`, `FileUpload.ItemRemove`. It is also re-exported from the `@sigx/zero`
-root, together with `fileUploadAnatomy`, `useFileUploadContext` and the helpers `acceptsFile`
-and `formatBytes`.
+`FileUpload.ClearTrigger`, `FileUpload.Dropzone`, `FileUpload.ItemGroup`, `FileUpload.Item`,
+`FileUpload.ItemName`, `FileUpload.ItemSize`, `FileUpload.ItemRemove`. It is also re-exported from the `@sigx/zero`
+root, together with `fileUploadAnatomy`, `useFileUploadContext` and the helpers `acceptsFile`,
+`fileErrors` and `formatBytes`.
 
 ## Usage
 
@@ -69,6 +69,49 @@ replaces the list. Drops are filtered by `accept` with the same rule the native 
 paths agree. After a drop or a remove the input's own `FileList` is re-synced through
 `DataTransfer`, best-effort, so a form post sends what the list shows.
 
+### Limits
+
+```tsx
+import { component } from 'sigx';
+import { FileUpload, formatBytes, type FileRejection } from '@sigx/zero/file-upload';
+
+const REASONS: Record<string, string> = {
+    'invalid-type': 'is not a picture',
+    'too-large': `is larger than ${formatBytes(5_000_000)}`,
+    'too-many': 'is one too many',
+    spaces: 'has a space in its name',
+};
+
+const Pictures = component(({ signal }) => {
+    const state = signal({ files: [] as File[], refused: [] as string[] });
+    const explain = ({ file, errors }: FileRejection) => `${file.name} ${REASONS[errors[0]] ?? 'was refused'}`;
+
+    return () => (
+        <FileUpload.Root
+            model={() => state.files}
+            multiple
+            accept="image/*"
+            maxFiles={3}
+            maxFileSize={5_000_000}
+            validate={(file) => (file.name.includes(' ') ? 'spaces' : null)}
+            onFilesReject={(refused) => { state.refused = refused.map(explain); }}
+            onFilesChange={() => { state.refused = []; }}
+        >
+            <FileUpload.Trigger>Add pictures…</FileUpload.Trigger>
+            <FileUpload.ClearTrigger>Remove all</FileUpload.ClearTrigger>
+            <p role="status">{state.refused.join(', ')}</p>
+        </FileUpload.Root>
+    );
+});
+```
+
+- A refused file doesn't get into the model, and isn't posted. `filesReject` lists the refused ones of
+  that selection, each with its reasons: `invalid-type`, `too-large`, `too-small`, `too-many`, or
+  what your `validate` returned.
+- To show a refused file as a row, use `<FileUpload.Item file={file} invalid>`.
+- **`directory`** lets people choose a folder. **`capture`** opens the camera on a phone.
+- These checks are a help for the visitor. A server has to check again.
+
 ### Inside a Field
 
 ```tsx
@@ -99,9 +142,10 @@ decimal below 10 and none above — and is what `ItemSize` shows by default.
 | `label` | `label` | — | `disabled`, `invalid`, `required` | `for` the trigger. Inside `root`. |
 | `input` | `input` | — | — | `type="file"`; the form control, visually hidden, `tabIndex=-1`, `aria-hidden`. |
 | `trigger` | `button` | — | `disabled`, `invalid`, `focus-visible`, `pressed`, `press-animating` | The one keyboard path to the picker; carries the control id, `aria-describedby`, `aria-invalid`. Publishes [press feedback](/zero/docs/behaviors/#press-feedback). |
+| `clear-trigger` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-label` `Clear files`. Rendered while there are files. Inside `root`. |
 | `dropzone` | `div` | — | `disabled`, `highlighted` | Pointer-only: not focusable, no role; a click opens the picker. |
 | `item-group` | `ul` | — | — | The selected files. |
-| `item` | `li` | — | `disabled` | One selected file. Inside `item-group`. |
+| `item` | `li` | — | `disabled`, `invalid` | One selected file. Inside `item-group`. |
 | `item-name` | `span` | — | — | Defaults to the file's name. Inside `item`. |
 | `item-size` | `span` | — | — | Defaults to `formatBytes(file.size)`. Inside `item`. |
 | `item-remove` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-label` "Remove &lt;name&gt;". Publishes press feedback. Inside `item`. |
@@ -125,8 +169,14 @@ trigger. See [The anatomy contract](/zero/docs/anatomy-contract/).
 | `filesChange` | event `(files: File[])` | — | Fires whenever the list changes. |
 | `accept` | `string` | — | The picker's `accept`; drops are filtered by the same rule. |
 | `multiple` | `boolean` | `false` | Append across selections instead of replacing. |
+| `maxFiles` | `number` | — | How many files the list takes. |
+| `minFileSize` / `maxFileSize` | `number` | — | Limits for one file, in bytes. |
+| `validate` | `(file: File) => string \| string[] \| null` | — | A check of your own; returns a reason, or `null`. |
+| `filesReject` | event `(refused: { file, errors }[])` | — | The files of a selection that were refused. |
+| `directory` | `boolean` | `false` | Choose a folder. |
+| `capture` | `'user' \| 'environment'` | — | Open the front or the back camera on a phone. |
 | `name` | `string` | — | Form field name, rendered on the `<input type="file">`. |
-| `required` | `boolean` | `false` | Renders `required` on the input and `data-required`. |
+| `required` | `boolean` | `false` | At least one file. Without one, the form stops, the trigger gets the focus and reads as invalid. |
 | `invalid` | `boolean` | `false` | Renders `data-invalid` and `aria-invalid` on the trigger. |
 | `disabled` | `boolean` | `false` | Inert; renders `data-disabled` on every part. |
 | `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
@@ -134,6 +184,11 @@ trigger. See [The anatomy contract](/zero/docs/anatomy-contract/).
 
 The model starts as `[]` when uncontrolled. Field context (`disabled`, `invalid`, `required`,
 the control and label ids, `aria-describedby`) is merged with the props.
+
+### `FileUpload.ClearTrigger`
+
+`label` (default `Clear files`), `class` and the forwarded HTML attributes. It empties the list and puts the
+focus on the trigger.
 
 ### `FileUpload.Label`, `FileUpload.Trigger`, `FileUpload.Dropzone`
 
@@ -148,6 +203,7 @@ the control and label ids, `aria-describedby`) is merged with the props.
 | Prop | Type | Default | Description |
 |---|---|---|---|
 | `file` | `File` | required | The file this row renders; provided to the item parts below it. |
+| `invalid` | `boolean` | `false` | Renders `data-invalid`, for a refused file. |
 | `class` | `string` | — | Extra classes. |
 
 ### `FileUpload.ItemName`, `FileUpload.ItemSize`
@@ -167,7 +223,7 @@ the control and label ids, `aria-describedby`) is merged with the props.
 |---|---|
 | Tab | Reaches the trigger, then each item's remove button; the input and the dropzone are never tab stops. |
 | Enter / Space on the trigger | Open the native picker. |
-| Enter / Space on a remove button | Remove that file. |
+| Enter / Space on a remove button | Remove that file. The focus goes to the next remove button, else the one before, else the trigger. |
 
 ## In the shipped design systems
 

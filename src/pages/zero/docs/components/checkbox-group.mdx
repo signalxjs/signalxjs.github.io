@@ -1,0 +1,107 @@
+---
+title: "Checkbox Group"
+description: "The @sigx/zero CheckboxGroup component — several checkboxes with one string[] model, a shared name for the form, at least one required, and a select-all box."
+layout: docs
+category: ["Components", "Form controls"]
+order: 309
+---
+
+# Checkbox Group
+
+<p class="lede">Several checkboxes that share one `string[]` model, one name in the form and one
+label.</p>
+
+## Import
+
+```tsx
+import { CheckboxGroup } from '@sigx/zero/checkbox-group';
+```
+
+`CheckboxGroup` is a compound: `CheckboxGroup.Root` and `CheckboxGroup.Label`. The boxes are
+[`Checkbox.Root`](/zero/docs/components/checkbox/). It is also re-exported from the `@sigx/zero`
+root, together with `checkboxGroupAnatomy`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Checkbox } from '@sigx/zero/checkbox';
+import { CheckboxGroup } from '@sigx/zero/checkbox-group';
+
+const Toppings = component(({ signal }) => {
+    const state = signal({ toppings: ['basil'] as string[] });
+
+    return () => (
+        <CheckboxGroup.Root model={() => state.toppings} name="topping">
+            <CheckboxGroup.Label>Toppings</CheckboxGroup.Label>
+            <Checkbox.Root parent>All toppings</Checkbox.Root>
+            <Checkbox.Root value="ham">Ham</Checkbox.Root>
+            <Checkbox.Root value="olives">Olives</Checkbox.Root>
+            <Checkbox.Root value="basil">Basil</Checkbox.Root>
+        </CheckboxGroup.Root>
+    );
+});
+```
+
+Each box needs a `value`, and no model of its own. The model holds the values of the checked ones.
+In the form, each checked box posts one `topping` field.
+
+### Select all
+
+A `Checkbox.Root parent` is checked when all boxes are, and shows `indeterminate` when only some are.
+A click selects all of them, or none. It posts nothing, unless you give it a `name`.
+
+It knows the boxes that are on the page. If some are not, for example behind a filter, list every
+value in `allValues` on the group.
+
+### At least one
+
+With `required` on the group, at least one box must be checked. The browser stops the form at the
+first box until then.
+
+### In a Field
+
+Inside a [`Field.Root`](/zero/docs/components/field/), the `Field.Label` names the group, and its
+description and error describe it. `disabled`, `invalid` and `readonly` of the group, its Field or a
+[Fieldset](/zero/docs/components/fieldset/) count for every box.
+
+## Anatomy
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `div` | — | `disabled`, `invalid`, `required`, `readonly` | `role="group"`, `aria-labelledby` its label, `data-orientation`. Carries the variant axes. |
+| `label` | `div` | — | `disabled`, `invalid`, `required` | Names the group. Inside `root`. |
+
+Every part carries `data-scope="checkbox-group"` and `data-part="<part>"`. The boxes keep the
+anatomy of [Checkbox](/zero/docs/components/checkbox/#anatomy).
+
+## Props
+
+### `CheckboxGroup.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `model` | `string[]` | — | Two-way binding of the checked values. |
+| `defaultValue` | `string[]` | `[]` | Initial values when uncontrolled, and what a form reset restores. |
+| `valueChange` | event `(value: string[])` | — | Fires whenever a box changes. |
+| `allValues` | `string[]` | the boxes on the page | What the `parent` box selects. |
+| `name` | `string` | — | The name every checked box posts under. |
+| `form` | `string` | — | Associates the boxes with a `<form>` by id. |
+| `orientation` | `'vertical' \| 'horizontal'` | `'vertical'` | Rendered as `data-orientation`, for the design system's layout. |
+| `required` | `boolean` | `false` | At least one box must be checked. |
+| `invalid` / `readonly` / `disabled` | `boolean` | `false` | Count for every box. |
+| `size` | design-system vocabulary | — | Also the size of every box that sets none. |
+| `color` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/), rendered as `data-*` on `root`. |
+| `class` | `string` | — | Extra classes on the root element. |
+
+`CheckboxGroup.Label` takes `class` and the
+[forwarded HTML attributes](/zero/docs/accessibility/#attribute-pass-through), except `id`.
+
+## Keyboard
+
+Each box is a tab stop of its own, and Space toggles it.
+
+## Related
+
+[Checkbox](/zero/docs/components/checkbox/) · [Radio Group](/zero/docs/components/radio-group/) for one
+of several · [Fieldset](/zero/docs/components/fieldset/)
