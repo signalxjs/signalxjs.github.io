@@ -1,0 +1,114 @@
+---
+title: Typed results
+description: "Get data from a model in a shape you decide: generateObject, a form that fills in with useObject, and a typed result after using tools"
+layout: docs
+category: Guides
+order: 60
+---
+
+# Typed results
+
+<p class="lede">When you want data and not prose, give a schema. The answer is checked against it, and TypeScript knows its type.</p>
+
+```ts
+// src/ai/recipe.ts
+import { z } from 'zod';
+
+export const Recipe = z.object({
+    title: z.string(),
+    minutes: z.number(),
+    steps: z.array(z.string()),
+});
+```
+
+## All at once
+
+```ts
+import { generateObject } from '@sigx/ai';
+
+const { object } = await generateObject({
+    model,
+    schema: Recipe,
+    messages: [{ role: 'user', content: 'A recipe for pancakes' }],
+});
+
+object.minutes;   // number
+```
+
+It throws if the model's answer doesn't match the schema.
+
+## While it is written
+
+`streamObject` on the server and `useObject` in the component fill in the fields as they arrive:
+
+```ts
+// src/ai/recipe.server.ts
+import { serverStream } from '@sigx/server';
+import { streamObject } from '@sigx/ai';
+import { z } from 'zod';
+import { model } from './model.server';
+import { Recipe } from './recipe';
+
+export const recipe = serverStream({
+    input: z.object({ dish: z.string().max(100) }),
+    allowAnonymous: true,
+    handler: async function* ({ input, rq }) {
+        yield* streamObject({
+            model,
+            schema: Recipe,
+            messages: [{ role: 'user', content: `A recipe for ${input.dish}` }],
+            signal: rq.abortSignal,
+        });
+    },
+});
+```
+
+```tsx
+import { component } from 'sigx';
+import { useObject } from '@sigx/ai/app';
+import { Recipe } from './ai/recipe';
+import { recipe } from './ai/recipe.server';
+
+const RecipeCard = component(() => {
+    const result = useObject({
+        schema: Recipe,
+        stream: (dish: string) => recipe({ dish }),
+    });
+
+    return () => (
+        <div>
+            <button onClick={() => result.run('pancakes')}>Pancakes</button>
+            <h3>{result.object.title}</h3>
+            <ol>{result.object.steps?.map((step, i) => <li key={i}>{step}</li>)}</ol>
+        </div>
+    );
+});
+```
+
+While it streams, every field can be missing or half-written. When `status` is `'done'`, the whole object has passed the schema.
+
+`run(input)` starts, and stops one that is running. There are also `stop()`, `reset()`, `error` and the raw `text`. The schema has to be an object at the top; put a list inside a field.
+
+## After using tools
+
+`generateObject` and `streamObject` don't take tools. To let the model look things up first and then answer in your shape, give `generateText` or `streamText` an `output`:
+
+```ts
+import { generateText } from '@sigx/ai';
+
+const { output, finishReason } = await generateText({
+    model,
+    messages,
+    tools: [getWeather],
+    output: { schema: z.object({ jacket: z.boolean(), why: z.string() }) },
+});
+
+if (finishReason === 'stop') output?.jacket;   // boolean
+```
+
+There is no `output` when the answer was cut off (`'length'`) or refused (`'refusal'`), so check `finishReason`. An answer that doesn't match the schema is an error. In `chatStream` the same option works, and `useChat` hands the result to `onFinish(message, { output })`.
+
+## Next steps
+
+- [Tools](/ai/docs/tools/)
+- [One answer](/ai/docs/completion/)

@@ -1,0 +1,210 @@
+---
+title: API reference
+description: "The exports of @sigx/ai, its provider packages and @sigx/json-ui, with the message and stream formats"
+layout: docs
+category: Reference
+order: 100
+---
+
+import { PkgVersion } from '@/components/PkgVersion';
+
+# API reference
+
+<p class="lede">Exports of `@sigx/ai` <PkgVersion npm="@sigx/ai" />, the provider packages and `@sigx/json-ui`. They share one version.</p>
+
+## Entries
+
+| Entry | For |
+|---|---|
+| `@sigx/ai` | The engine, `defineTool`, the types |
+| `@sigx/ai/app` | `useChat`, `useCompletion`, `useObject` |
+| `@sigx/ai/server` | `chatStream`, `ChatInput`, `toTextStream` |
+| `@sigx/ai/ui` | `uiTool`. Needs `@sigx/json-ui`. |
+| `@sigx/ai/testing` | `mockModel` |
+
+Nothing in it needs Node, so it also runs on Workers and other edge platforms. The composables don't need a browser: they work in a terminal or Lynx app too.
+
+## `@sigx/ai`
+
+### streamText
+
+```ts
+function streamText(options: StreamTextOptions): AsyncGenerator<UIChunk>
+
+interface StreamTextOptions {
+    model: LanguageModel;
+    messages: UIMessage[] | ModelMessage[];
+    system?: string;
+    tools?: AnyTool[];
+    maxSteps?: number;                 // questions to the model per turn, default 5
+    maxTokens?: number;
+    temperature?: number;
+    signal?: AbortSignal;
+    output?: { schema: StandardSchemaV1; jsonSchema?: JsonSchema; name?: string };
+    onStep?: (step: StepInfo) => void; // after each answer from the model
+    steer?: () => ModelUserMessage[];  // experimental
+    providerOptions?: Record<string, unknown>;
+    messageId?: string;
+}
+```
+
+One turn, as [chunks](#uichunk). A failure is an `error` chunk, not an exception. `StepInfo` has `step`, `finishReason`, `usage` and `toolCalls`: a good place to count tokens.
+
+### generateText
+
+```ts
+function generateText(options: StreamTextOptions): Promise<GenerateTextResult>
+```
+
+The same, but it waits for the end. The result has `text`, `reasoning`, `message`, `finishReason`, `usage`, `toolCalls` and `output`. It throws on a failure.
+
+### streamObject, generateObject
+
+```ts
+function streamObject(options: StreamObjectOptions): AsyncGenerator<UIChunk | ObjectChunk>
+function generateObject(options: StreamObjectOptions): Promise<{ object; finishReason; usage? }>
+```
+
+The options of `streamText` without `tools`, `maxSteps` and `steer`, plus `schema`, `jsonSchema` and `schemaName`. `ObjectChunk` is `{ type: 'object', partial }`. Only `generateObject` checks the result; with `streamObject`, `useObject` does it in the browser.
+
+### defineTool
+
+```ts
+function defineTool(options: {
+    name: string;                      // letters, digits, _ and -, at most 64
+    description: string;
+    input: StandardSchemaV1;
+    jsonSchema?: JsonSchema;           // when `input` can't provide one
+    strict?: boolean;
+    annotations?: ToolAnnotations;
+    execute: (input, ctx: { signal: AbortSignal; toolCallId: string }) => unknown;
+}): Tool
+```
+
+`annotations` describes what the tool does: `readOnly`, `destructive`, `idempotent`, `openWorld`. The engine doesn't act on them.
+
+### Helpers
+
+| | |
+|---|---|
+| `userMessage(text)`, `createMessage(role, parts?)`, `messageText(message)` | Make a message, read its text |
+| `generateId(prefix?)` | An id for a message |
+| `encodeBase64(bytes)`, `decodeBase64(text)` | For [images and files](/ai/docs/chat/#send-an-image-or-a-file) |
+| `applyChunk(message, chunk)`, `assembleMessage(chunks)` | Build a message from chunks |
+| `toModelMessages(messages)` | The conversation as a model sees it |
+| `parsePartialJson(text)` | Read JSON that isn't finished |
+| `jsonSchemaOf(schema)`, `validateWith(schema, value)`, `SchemaValidationError` | Work with a Standard Schema |
+| `isUIChunk(value)`, `addUsage(a, b)`, `findTool(tools, name)` | Small helpers for your own engine or provider |
+
+## `@sigx/ai/app`
+
+| | |
+|---|---|
+| `useChat({ stream, initialMessages?, onFinish?, onError? })` | [Chat](/ai/docs/chat/) |
+| `useCompletion(key, source)` | [One answer](/ai/docs/completion/) |
+| `useObject({ stream, schema?, onFinish?, onError? })` | [Typed results](/ai/docs/structured-output/) |
+
+Call them in a component's setup. The entry also exports `userMessage`, `createMessage` and `messageText`.
+
+## `@sigx/ai/server`
+
+| | |
+|---|---|
+| `chatStream(options)` | `streamText` for a chat endpoint |
+| `ChatInput` | The schema for `{ messages }` from the browser: at most 500 messages, 200,000 characters per text, 100,000 per tool input or output, 10,000,000 per attachment |
+| `toTextStream(chunks)` | Only the text, as strings |
+
+## `@sigx/ai/testing`
+
+`mockModel({ script?, respond?, modelId? })`: a model with `requests` and `rounds`. See [Testing](/ai/docs/testing/).
+
+## `@sigx/ai/ui`
+
+`uiTool({ catalog?, name?, description?, execute? })`: a tool named `render_ui` unless you change it. `uiToolJsonSchema` and `uiToolInputSchema` are its two schemas.
+
+## Providers
+
+| | |
+|---|---|
+| `anthropic(options?)` from `@sigx/ai-anthropic` | `{ client, model(id?) }`. Without an id: `DEFAULT_ANTHROPIC_MODEL`. |
+| `openai(options?)` from `@sigx/ai-openai` | `{ client, model(id?) }`. Without an id: `DEFAULT_OPENAI_MODEL`. |
+
+Options: [Models and keys](/ai/docs/providers/#options).
+
+## `@sigx/json-ui`
+
+| Entry | Exports |
+|---|---|
+| `@sigx/json-ui` | `baseCatalog`, `defineCatalog`, `describeCatalog`, `validateSpec`, `uiSpecSchema`, `specJsonSchema`; `createDocument`, `applyUIChunk`, `applyPatch`; the parser and the runner for steps |
+| `@sigx/json-ui/app` | `UIView`, `createUIRuntime` |
+| `@sigx/json-ui/web` | `webRegistry`, `webComponents`, `webStyles` |
+
+**`UIView`** takes `registry`, and either `spec` with `done`, or a `runtime`. Also `catalog`, `actions`, `helpers`, `state`, `placeholder`, `http`, `onEmit`, `onActionError` and `onRuntime`.
+
+**`createUIRuntime(options)`** makes the state behind a view, for when you feed it yourself: `runtime.apply(chunk)` with `text`, `spec`, `patch`, `finish` or `error`, `runtime.run(steps)`, and `runtime.dispose()`.
+
+## Types
+
+### UIMessage
+
+```ts
+interface UIMessage {
+    id: string;
+    role: 'user' | 'assistant';
+    parts: UIPart[];
+    createdAt?: number;
+}
+
+type UIPart =
+    | { type: 'text'; text: string }
+    | { type: 'reasoning'; text: string; providerData?: unknown }
+    | { type: 'tool'; id: string; name: string; input?: unknown; state: UIToolState; output?: unknown; inputText?: string }
+    | { type: 'image'; mediaType: string; data?: string; url?: string }
+    | { type: 'file'; mediaType: string; data?: string; url?: string; filename?: string };
+```
+
+Plain JSON, so you can save a conversation and pass it back as `initialMessages`. Keep `providerData` when you do: a model may need it to continue.
+
+### UIChunk
+
+What the server sends, one per line. A turn starts with `start` and ends with `finish` or `error`.
+
+| `type` | Fields |
+|---|---|
+| `start` | `messageId` |
+| `text` | `delta` |
+| `reasoning`, `reasoning-end` | `delta`; `providerData?` |
+| `tool-input` | `id`, `name`, `delta`: a piece of the input as JSON text |
+| `tool-call` | `id`, `name`, `input` |
+| `tool-result` | `id`, `output`, `isError?` |
+| `finish` | `reason`, `usage?`, `output?` |
+| `error` | `message` |
+
+`reason` is `'stop'`, `'length'`, `'tool'`, `'refusal'`, `'error'` or `'other'`. `usage` adds up all questions in the turn: `inputTokens`, `outputTokens`, and more if the provider reports it.
+
+### LanguageModel
+
+```ts
+interface LanguageModel {
+    provider: string;
+    modelId: string;
+    stream(request: ModelRequest): AsyncIterable<ModelEvent>;
+}
+```
+
+`ModelRequest` has `messages`, `system`, `tools`, `maxTokens`, `temperature`, `responseFormat`, `signal` and `providerOptions`.
+
+### ModelEvent
+
+| `type` | Fields |
+|---|---|
+| `text-delta`, `reasoning-delta` | `delta` |
+| `reasoning-end` | `providerData?` |
+| `tool-input-delta` | `id`, `name`, `delta` |
+| `tool-call` | `id`, `name`, `input` |
+| `finish` | `reason`, `usage?` |
+| `error` | `error` |
+
+## Not documented yet
+
+Asking a person before a tool runs, and the `@sigx/ai-agent` packages. Both are experimental.

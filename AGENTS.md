@@ -204,6 +204,7 @@ fetching a version number — it's knowing **which repo a doc area comes from** 
 | `terminal/` (`docs`, `packages`) | [`signalxjs/terminal`](https://github.com/signalxjs/terminal) | **Yes** — `parent: 'terminal'` rows (`@sigx/terminal`, `@sigx/runtime-terminal`, `@sigx/terminal-zero`, `@sigx/terminal-ui`, `@sigx/terminal-dev`, `@sigx/args`); the terminal core publishes in lockstep, but **`@sigx/args` versions independently** (it has run ahead of `@sigx/terminal`) — so `scripts/fetch-versions.mjs` self-anchors it |
 | `monaco/` | [`signalxjs/monaco-editor`](https://github.com/signalxjs/monaco-editor) | No |
 | `richtext/` (`docs`) | [`signalxjs/richtext`](https://github.com/signalxjs/richtext) (`@sigx/richtext`, `@sigx/richtext-markdown`, `@sigx/richtext-html`, `@sigx/richtext-shiki` — one version line) | No — hand-written guide/API pages; `@sigx/lynx-markdown` (in `lynx/`) renders and edits the same trees |
+| `ai/` (`docs`) | [`signalxjs/ai`](https://github.com/signalxjs/ai) (`@sigx/ai`, `@sigx/ai-anthropic`, `@sigx/ai-openai`, `@sigx/json-ui` — one version line). The `@sigx/ai-agent*` packages from the same repo are experimental and not documented until its M3 milestone | No — hand-written guide/API pages |
 | `blog/` | (this repo) | n/a |
 
 **The npm → repo rule:** the web umbrella package is **`sigx`** (published from

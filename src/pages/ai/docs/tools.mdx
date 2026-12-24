@@ -1,0 +1,97 @@
+---
+title: Tools
+description: "defineTool lets a model call your code: describe it, check its input with a schema, and control how often it may run"
+layout: docs
+category: Guides
+order: 50
+---
+
+# Tools
+
+<p class="lede">A tool is a function the model may call: to look something up, calculate, or change something. You write it, and the model decides when to use it.</p>
+
+```ts
+import { defineTool } from '@sigx/ai';
+import { z } from 'zod';
+
+export const getWeather = defineTool({
+    name: 'get_weather',
+    description: 'The current temperature in a city.',
+    input: z.object({
+        city: z.string().describe('City name, such as "Oslo"'),
+    }),
+    execute: async ({ city }, { signal }) => {
+        const res = await fetch(`https://api.example.com/weather?city=${encodeURIComponent(city)}`, { signal });
+        return res.json();
+    },
+});
+```
+
+Give it to the model in your endpoint:
+
+```ts
+yield* chatStream({
+    model,
+    messages: input.messages,
+    tools: [getWeather],
+    signal: rq.abortSignal,
+});
+```
+
+The model reads `name`, `description` and the field descriptions to decide when to call it, so write them for a reader who knows nothing about your app.
+
+## What happens in a call
+
+1. The model asks for the tool, with an input.
+2. The input is checked against `input`. If it is wrong, the model is told why and can try again. `execute` doesn't run.
+3. `execute` runs, and its result goes to the model. If the model asks for several tools at once, they run at the same time.
+4. The model answers, or asks for another tool.
+
+`maxSteps` limits how many times the model is asked in one turn, 5 by default. If it still wants a tool then, the turn ends with the finish reason `'length'`.
+
+## The input's schema
+
+`input` takes a schema from Zod, Valibot, ArkType or any library with [Standard Schema](https://standardschema.dev). The model also needs it as JSON Schema. Zod 4.2 and newer provide that. For another library, pass it yourself as `jsonSchema`. A tool without one throws when you define it.
+
+`strict: true` asks the provider to make the model follow the schema exactly, where it can.
+
+## Keep it safe
+
+**Treat a tool as an endpoint that anyone who can use the chat can call, with any input.** The browser sends the conversation, so a visitor can make a tool run without the model asking for it.
+
+- **Check in `execute` that the person may do this.** Take who they are from your [sign-in](/server/packages/server/usage/#the-three-stages), never from the input.
+- **The visitor can see it all.** The input and the result of a tool go to the browser with the conversation. Return only what they may read.
+- **That includes errors.** When `execute` throws, the error's message goes to the model and to the browser. Catch errors that say too much, and throw one of your own. When the model or its provider fails, that message reaches the browser too, as `useChat`'s `error`. Show the visitor a text of your own instead.
+
+```ts
+execute: async ({ orderId }) => {
+    const order = await findOrder(orderId).catch(() => null);
+    if (!order) throw new Error('No such order.');
+    return { status: order.status };
+},
+```
+
+## Add input while it works
+
+> Experimental.
+
+`streamText` has an option `steer`: a function that returns messages to add to a running turn. It is called between two questions to the model.
+
+```ts
+import { streamText, type ModelUserMessage } from '@sigx/ai';
+
+const waiting: ModelUserMessage[] = [];
+
+const stream = streamText({ model, messages, tools, steer: () => waiting.splice(0) });
+
+// later, while it runs
+waiting.push({ role: 'user', content: 'Check the staging server too.' });
+```
+
+Each added message costs one of the `maxSteps`. What is still waiting when the turn ends stays in your list. The messages don't appear in the stream, so show them yourself.
+
+## Next steps
+
+- [Show a tool call](/ai/docs/chat/#show-a-tool-call)
+- [UI from JSON](/ai/docs/ui-from-json/): a tool that builds an interface
+- [Testing](/ai/docs/testing/)

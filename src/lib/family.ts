@@ -102,6 +102,11 @@ const RAW_PACKAGES: SigxPackage[] = [
       tag: 'Addressable, single-threaded server state',
       blurb: 'Virtual actors for SignalX — addressable, persistent server objects that ride the serverFn wire. Lazy activation, turn-based concurrency so a method body never races itself, pluggable storage with optimistic concurrency, durable reminders, and clustering across hosts when one machine stops being enough.' },
 
+    { id: 'ai', npm: '@sigx/ai', title: 'AI', cat: 'backend', target: 'web',
+      hue: 288, glyph: '✦', status: 'experimental', version: '0.2.2',
+      tag: 'Chat, tools and typed results from a model',
+      blurb: 'Streams a language model’s answers into your app: chat, tools the model may call, results in a shape you decide, and interfaces it builds itself. Works with Claude, OpenAI or a model of your own, and with a scripted one for tests.' },
+
     // ---- Targets with their own framework package ----
     { id: 'lynx', npm: '@sigx/lynx', title: 'Lynx', cat: 'platform', target: 'lynx', kind: 'collection',
       hue: 350, glyph: '◑', status: 'experimental', version: '0.26.0',

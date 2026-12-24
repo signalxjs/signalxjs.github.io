@@ -1,0 +1,96 @@
+---
+title: Models and keys
+description: "Use Claude with @sigx/ai-anthropic or OpenAI with @sigx/ai-openai: keys, options of the provider, images and files, or a model of your own"
+layout: docs
+category: Guides
+order: 80
+---
+
+# Models and keys
+
+<p class="lede">A provider package connects `@sigx/ai` to one company's models. The rest of your code stays the same when you change it.</p>
+
+## Claude
+
+```bash
+pnpm add @sigx/ai-anthropic @anthropic-ai/sdk
+```
+
+```ts
+import { anthropic } from '@sigx/ai-anthropic';
+
+const model = anthropic().model('claude-opus-5-6');
+```
+
+The key comes from `ANTHROPIC_API_KEY`. An answer may be up to 64,000 tokens unless you set `maxTokens`.
+
+Claude decides itself how much to think first (adaptive thinking). For a model that doesn't support that, turn it off with `providerOptions: { thinking: null }`. To show the reasoning to the reader, ask for a summary:
+
+```ts
+providerOptions: { thinking: { type: 'adaptive', display: 'summarized' } }
+```
+
+## OpenAI
+
+```bash
+pnpm add @sigx/ai-openai openai
+```
+
+```ts
+import { openai } from '@sigx/ai-openai';
+
+const model = openai().model('gpt-5');
+```
+
+The key comes from `OPENAI_API_KEY`. The package uses the Responses API. Reasoning arrives only when you ask for it:
+
+```ts
+providerOptions: { reasoning: { summary: 'auto' } }
+```
+
+## Options
+
+| | |
+|---|---|
+| `apiKey` | A key from somewhere else than the environment |
+| `client` | An SDK client you made yourself, for a proxy, a cloud provider or other retry rules |
+| `defaultOptions` | `providerOptions` for every request |
+| `defaultMaxTokens` | Claude only: the limit when a request doesn't set `maxTokens` |
+
+`providerOptions` on a request goes to the SDK as it is, and wins over everything else. Look up the names in the provider's own documentation.
+
+Make the provider once and use it for all requests. Do it in a `*.server.ts` module, so that the key never reaches the browser. If the visitor picks the model, check the name against a list of your own first.
+
+## Images and files
+
+| | Claude | OpenAI |
+|---|---|---|
+| Images | JPEG, PNG, GIF, WebP | Passed on as they are |
+| Files | PDF and plain text | Passed on as they are |
+
+Claude's package refuses any other type before it sends the request, and the turn ends with an error. OpenAI decides itself what it accepts.
+
+## A model of your own
+
+A model is an object with a `stream` function that yields events:
+
+```ts
+import type { LanguageModel } from '@sigx/ai';
+
+export const echo: LanguageModel = {
+    provider: 'echo',
+    modelId: 'echo-1',
+    async *stream(request) {
+        const last = request.messages.at(-1);
+        yield { type: 'text-delta', delta: `You wrote: ${JSON.stringify(last?.content)}` };
+        yield { type: 'finish', reason: 'stop' };
+    },
+};
+```
+
+End with `finish` or `error`. Pass `request.signal` on to your own request, so that Stop works. For tools, yield a `tool-call` with `id`, `name` and `input`. If the input arrives in pieces, yield each as a `tool-input-delta` first, with the same `id` and `name`. All events are in the [API reference](/ai/docs/api/#modelevent).
+
+## Next steps
+
+- [Environment variables and secrets](/deploy/docs/environment-variables/)
+- [Testing](/ai/docs/testing/)

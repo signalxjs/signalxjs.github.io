@@ -1,0 +1,112 @@
+---
+title: Chat
+description: "useChat keeps the conversation: send, stop and regenerate, show text, reasoning and tool calls as they arrive, and send images and files"
+layout: docs
+category: Guides
+order: 30
+---
+
+# Chat
+
+<p class="lede">`useChat` keeps the conversation and streams each answer into it. You decide how it looks.</p>
+
+```tsx
+import { useChat } from '@sigx/ai/app';
+import { chat } from './ai/chat.server';
+
+const conversation = useChat({ stream: (input) => chat(input) });
+```
+
+Call it in a component's setup. `chat` is the endpoint from the [quick start](/ai/docs/quick-start/#3-add-the-endpoint). The conversation lives in the component: when it unmounts, a running answer stops.
+
+## What it gives you
+
+| | |
+|---|---|
+| `messages` | The conversation. Read it in your view. |
+| `status` | `'idle'`, `'streaming'` or `'error'` |
+| `error` | What went wrong, or `null` |
+| `streaming` | The message being written, or `null` |
+| `send(text)` | Add a message and stream the answer. If one is running, it stops first. |
+| `stop()` | Stop the answer. What has arrived stays. |
+| `regenerate()` | Drop the last answer and ask again |
+| `reset()` | Back to the start |
+
+Options: `initialMessages` to continue an earlier conversation, `onFinish(message, info)` after each answer, for example to save it, and `onError(error)`.
+
+## Show a message
+
+A message is a list of `parts`, in the order the model wrote them:
+
+```tsx
+{message.parts.map((part, i) => {
+    switch (part.type) {
+        case 'text':
+            return <p key={i}>{part.text}</p>;
+        case 'reasoning':
+            return part.text ? <details key={i}><summary>Thinking</summary>{part.text}</details> : null;
+        case 'tool':
+            return <ToolCall key={i} part={part} />;
+        default:
+            return null;
+    }
+})}
+```
+
+Models write markdown. [`@sigx/richtext`](/richtext/docs/streaming/) renders it while it streams, and keeps finished paragraphs as they are.
+
+## Show a tool call
+
+A tool part has a `name` and a `state`:
+
+| `state` | Meaning |
+|---|---|
+| `streaming` | The model is still writing the input. `inputText` has the text so far, and `input` as much of it as can be read. |
+| `pending` | The tool is running |
+| `done` | It ran. `output` has the result. |
+| `error` | It failed. `output` has the message. |
+
+```tsx
+const ToolCall = component<{ part: UIToolPart }>(({ props }) => () => {
+    const { name, state, inputText } = props.part;
+    if (state === 'streaming') return <code>{name} {inputText}</code>;
+    return <code>{name}: {state === 'done' ? 'done' : state === 'error' ? 'failed' : 'running…'}</code>;
+});
+```
+
+`UIToolPart` is a type from `@sigx/ai`. The part stays the same one from the first character to the result, so nothing jumps.
+
+## Send an image or a file
+
+`send()` also takes a whole message:
+
+```ts
+import { encodeBase64, generateId } from '@sigx/ai';
+
+async function attach(file: File) {
+    const data = encodeBase64(new Uint8Array(await file.arrayBuffer()));
+    await conversation.send({
+        id: generateId(),
+        role: 'user',
+        parts: [
+            { type: 'text', text: 'What is in this picture?' },
+            { type: 'image', mediaType: file.type, data },
+        ],
+    });
+}
+```
+
+For another file, use `{ type: 'file', mediaType: 'application/pdf', data, filename: file.name }`. Instead of `data` you can give an `http(s)` `url`.
+
+- **Raise the size limit first.** A server function accepts 1 MiB per request by default, and base64 makes a file a third bigger. For a normal photo, set [`maxBodyBytes`](/server/packages/server/deployment/) in `createServerApp`. `ChatInput` itself allows about 7.5 MB per file.
+- The whole conversation is sent with every message, attachments included. For big files or long chats, upload the file and send its `url`.
+- What a model can read differs: see [Models and keys](/ai/docs/providers/#images-and-files).
+
+## The browser sends the conversation
+
+The server keeps nothing between messages. The browser sends all of it each time, so a visitor can change what the assistant "said" before. Don't take anything in it as proof, such as "the assistant confirmed the discount". Read what matters from your own database.
+
+## Next steps
+
+- [Tools](/ai/docs/tools/)
+- [API reference](/ai/docs/api/)

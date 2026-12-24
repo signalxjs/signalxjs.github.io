@@ -89,6 +89,11 @@ const FEATURES: Record<string, LandingFeature[]> = {
         { icon: 'bolt', title: 'Live code', body: 'Powers the runnable, editable samples across these docs.' },
         { icon: 'cube', title: 'Bundled or CDN', body: 'Prebundle for offline or load from a CDN — your choice.' },
     ],
+    ai: [
+        { icon: 'bolt', title: 'Streams as it is written', body: 'Each word is one small update. Only the text that grew renders again.' },
+        { icon: 'layers', title: 'One API, many models', body: 'Claude, OpenAI or your own. Change the model and keep the rest of the code.' },
+        { icon: 'sparkle', title: 'Testable without a key', body: 'A scripted model gives the same answer every time, in tests and in development.' },
+    ],
     richtext: [
         { icon: 'layers', title: 'One document, many formats', body: 'An mdast-shaped tree that markdown, HTML and plain text parse into and serialize out of.' },
         { icon: 'bolt', title: 'Streaming-stable', body: 'Finalized blocks keep their identity while AI tokens arrive, so only the live block re-renders.' },

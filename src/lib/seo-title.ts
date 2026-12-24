@@ -36,6 +36,7 @@ const AREA_LABELS: Record<string, string> = {
     monaco: '@sigx/monaco-editor',
     mermaid: '@sigx/mermaid',
     richtext: '@sigx/richtext',
+    ai: '@sigx/ai',
     devtools: '@sigx/devtools',
     use: '@sigx/use',
     core: 'SignalX Core',

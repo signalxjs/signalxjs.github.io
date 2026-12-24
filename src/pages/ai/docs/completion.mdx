@@ -1,0 +1,73 @@
+---
+title: One answer
+description: "useCompletion shows a single model answer on a page. It is part of the first HTML response, and the browser doesn't ask the model again"
+layout: docs
+category: Guides
+order: 40
+---
+
+# One answer
+
+<p class="lede">For a summary, a description or an explanation on a page, use `useCompletion`. With server rendering, the answer streams into the first HTML, and the browser doesn't ask again.</p>
+
+```ts
+// src/ai/summary.server.ts
+import { serverStream } from '@sigx/server';
+import { streamText } from '@sigx/ai';
+import { z } from 'zod';
+import { model } from './model.server';
+
+export const summarize = serverStream({
+    input: z.object({ text: z.string().max(10_000) }),
+    allowAnonymous: true,
+    handler: async function* ({ input, rq }) {
+        yield* streamText({
+            model,
+            messages: [{ role: 'user', content: `Summarize: ${input.text}` }],
+            signal: rq.abortSignal,
+        });
+    },
+});
+```
+
+```tsx
+import { component } from 'sigx';
+import { useCompletion } from '@sigx/ai/app';
+import { summarize } from './ai/summary.server';
+
+const Summary = component<{ id: string; text: string }>(({ props }) => {
+    const answer = useCompletion(`summary:${props.id}`, () => summarize({ text: props.text }));
+
+    return () => <p>{answer.text}</p>;
+});
+```
+
+The first argument is a key. It must be different for every answer on the page, because the browser finds the finished text by it.
+
+| | |
+|---|---|
+| `text` | The answer so far |
+| `status` | `'streaming'`, `'done'` or `'error'` |
+| `error` | What went wrong, or `null` |
+| `reasoning` | The model's reasoning, if it sends any. Only when the answer streams in the browser. |
+
+**The model runs on every page view.** If many people read the same page, save the answer and show that instead.
+
+## Without a component
+
+`generateText` waits for the whole answer. Use it on the server, in a job or a script:
+
+```ts
+import { generateText } from '@sigx/ai';
+import { model } from './model.server';
+
+const { text, usage } = await generateText({
+    model,
+    messages: [{ role: 'user', content: 'Write a haiku about rain.' }],
+});
+```
+
+## Next steps
+
+- [Typed results](/ai/docs/structured-output/): data instead of prose
+- [Chat](/ai/docs/chat/)
