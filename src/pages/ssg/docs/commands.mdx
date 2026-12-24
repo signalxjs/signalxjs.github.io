@@ -53,7 +53,19 @@ npx sigx ssg build [--config <path>] [--verbose] [--drafts] [--concurrency <n>]
 | `--drafts` | boolean | Include pages with `draft: true` frontmatter (excluded from production builds by default). |
 | `--concurrency <n>` | number | Pages to render in parallel (default 20). |
 
-Each rendered page is written to `<outDir>/<path>/index.html` (a `404` page becomes a root `404.html`). Per-page head tags (title, description, canonical, Open Graph, Twitter) are injected at the page's head marker. A failed page render fails the build with a non-zero exit. The build works zero-config too — without a `vite.config`, the same plugin set the dev server assembles is injected automatically.
+Each rendered page is written to `<outDir>/<path>/index.html` (a `404` page becomes a root `404.html`). Per-page head tags (title, description, canonical, Open Graph, Twitter) are injected at the page's head marker. The build works zero-config too — without a `vite.config`, the same plugin set the dev server assembles is injected automatically.
+
+### A page that throws
+
+A page that throws while it is rendered stops the build. The build renders the other pages first, then lists every page that failed with its error:
+
+```text
+2 page(s) failed to render:
+   - /guide: Expected component `Callout` to be defined: you likely forgot to import, pass, or provide it.
+   - /prices: rates is not defined
+```
+
+In an MDX page this is usually a misspelled or missing import, as with `Callout` here, or `{braces}` in the text, which MDX runs as code. Up to version 0.24.0 such an MDX page was published empty and the build passed, so a first build with 0.24.1 can stop on pages that were broken before.
 
 ### Production code
 
