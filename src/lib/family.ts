@@ -26,6 +26,8 @@ export interface SigxPackage {
     id: string;
     /** npm package name. */
     npm: string;
+    /** Repository below github.com/signalxjs. Defaults to `id`. */
+    repo?: string;
     /** Display title. */
     title: string;
     /** Category bucket — the capability sub-group INSIDE a target column. */
@@ -91,7 +93,7 @@ const RAW_PACKAGES: SigxPackage[] = [
       hue: 262, glyph: '◈', status: 'experimental', version: '0.1.0',
       tag: 'three.js scenes in TSX',
       blurb: 'Puts a three.js scene into your app. Meshes, lights and materials are TSX, and signals drive them directly. With clicks on objects, models and textures, game input and physics.' },
-    { id: 'server', npm: '@sigx/server-renderer', title: 'Server', cat: 'render', target: 'web', kind: 'collection', umbrella: false,
+    { id: 'server', npm: '@sigx/server-renderer', repo: 'core', title: 'Server', cat: 'render', target: 'web', kind: 'collection', umbrella: false,
       hue: 210, glyph: '⊟', status: 'stable', version: '0.15.3',
       tag: 'SSR, server functions, resume & serialize',
       blurb: 'Type-safe RPC you call like a function, resumable SSR that ships almost no JS, streaming render with islands, and a codec that carries your own types across the wire. Reach for Actors when a call needs identity and memory as well.' },
@@ -133,7 +135,7 @@ const RAW_PACKAGES: SigxPackage[] = [
       hue: 24, glyph: '❂', status: 'stable', version: '0.12.1',
       tag: 'Themed component library',
       blurb: 'Accessible buttons, forms, modals and more with full DaisyUI theme support.' },
-    { id: 'monaco', npm: '@sigx/monaco-editor', title: 'Monaco', cat: 'ui', target: 'web',
+    { id: 'monaco', npm: '@sigx/monaco-editor', repo: 'monaco-editor', title: 'Monaco', cat: 'ui', target: 'web',
       hue: 46, glyph: '⌗', status: 'beta', version: '0.7.1',
       tag: 'Editor + live-code playground',
       blurb: 'A pluggable Monaco wrapper powering the live, runnable code samples in these docs.' },
@@ -151,11 +153,11 @@ const RAW_PACKAGES: SigxPackage[] = [
       hue: 264, glyph: '›', status: 'stable', version: '0.10.0',
       tag: 'Scaffold & manage projects',
       blurb: 'npm create @sigx@latest — project scaffolding, plugin discovery and platform commands.' },
-    { id: 'vite', npm: '@sigx/vite', title: 'Vite', cat: 'tooling', target: 'web',
+    { id: 'vite', npm: '@sigx/vite', repo: 'core', title: 'Vite', cat: 'tooling', target: 'web',
       hue: 318, glyph: '◮', status: 'stable', version: '0.15.3',
       tag: 'Vite plugin & HMR',
       blurb: 'First-class Vite integration — HMR for components, optimized production builds.' },
-    { id: 'deploy', npm: '@sigx/cloudflare', title: 'Deploy', cat: 'tooling', target: 'web', kind: 'collection', umbrella: false,
+    { id: 'deploy', npm: '@sigx/cloudflare', repo: 'core', title: 'Deploy', cat: 'tooling', target: 'web', kind: 'collection', umbrella: false,
       hue: 60, glyph: '⇪', status: 'stable', version: '0.15.3',
       tag: 'Deploy adapters for every platform',
       blurb: 'Ship your SSR app anywhere — one WinterCG fetch handler plus build adapters for Cloudflare Workers, Vercel and Netlify, and documented Node, Deno and Bun entries.' },
