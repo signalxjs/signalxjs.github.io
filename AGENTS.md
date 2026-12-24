@@ -172,6 +172,8 @@ pnpm test         # vitest run
 pnpm test:watch
 pnpm typecheck    # tsc --noEmit
 pnpm check:samples [path] # typechecks every live sample (```tsx … live) in the MDX pages (CI gate)
+pnpm check:zero   # public/zero (schemas, manifest.json, llms.txt) matches the installed @sigx/zero and @sigx/zero-kit (CI gate)
+pnpm sync:zero    # copies those files again: run it after updating either package
 pnpm gen:modules  # scaffold MDX stubs for every module in src/lib/modules.ts (idempotent)
 ```
 
