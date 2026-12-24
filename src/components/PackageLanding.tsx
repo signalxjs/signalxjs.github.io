@@ -108,7 +108,7 @@ export const PackageLanding = component<PackageLandingProps>(({ props }) => {
                         )}
                         <a
                             class="sx-btn sx-btn-ghost"
-                            href="https://github.com/signalxjs"
+                            href={`https://github.com/signalxjs/${pkg.repo ?? pkg.id}`}
                             target="_blank"
                             rel="noopener noreferrer"
                         >
