@@ -1,6 +1,6 @@
 ---
 title: "Drawer"
-description: "The @sigx/zero Drawer component — an edge panel on the native <dialog> element and the top layer, rendering the trigger / panel / backdrop / title / close anatomy with a logical start|end placement and a modal or inline mode."
+description: "The @sigx/zero Drawer component — an edge panel on the native <dialog> element and the top layer, at the start, end, top or bottom edge — modal, inline, or docked on a wide window and a sheet on a narrow one."
 layout: docs
 category: ["Components", "Overlays"]
 order: 202
@@ -11,8 +11,8 @@ order: 202
 <p class="lede">The edge panel — navigation, filters, a cart — on the same native `<dialog>`
 machinery as Dialog: the top layer instead of a Portal, `showModal()` for focus trapping,
 Escape and focus restore, and a `::backdrop` pseudo part. What is the drawer's own is the
-edge: the panel declares `data-placement="start|end"` from the logical pair, so a navigation
-drawer sits at the reading start in both directions and RTL mirrors for free.</p>
+edge: `start` and `end` follow the reading direction, so a navigation drawer mirrors under RTL
+for free, and `top` and `bottom` make a sheet across the window.</p>
 
 ## Import
 
@@ -59,9 +59,63 @@ no z-index to manage.
 <Drawer.Root model={() => state.cart} placement="end" label="Shopping cart">…</Drawer.Root>
 ```
 
-`placement` is the logical pair `start` (default) or `end`, stamped as `data-placement` on the
-panel. A recipe pins the panel with `inset-inline-start: 0` / `inset-inline-end: 0` — never
-`left` / `right` — and the layout mirrors under `dir="rtl"` with no further rule.
+`start` is the default. `start` and `end` follow the reading direction, so the drawer changes
+sides under `dir="rtl"`.
+
+### A bottom sheet
+
+```tsx
+<Drawer.Root model={() => state.share} placement="bottom" label="Share">
+    <Drawer.Trigger>Share</Drawer.Trigger>
+    <Drawer.Panel>
+        <button type="button">Copy link</button>
+        <button type="button">Send by email</button>
+        <Drawer.Close>Done</Drawer.Close>
+    </Drawer.Panel>
+</Drawer.Root>
+```
+
+`placement="bottom"` and `placement="top"` are sheets across the width of the window. The content
+sets the height, up to a limit from the design system. They are always sheets: with
+`modal={{ below: 'md' }}` they warn in the console and don't dock.
+
+### Swipe to close
+
+A modal drawer closes when the user drags it back to its edge: a bottom sheet down, a `start`
+drawer toward the start. There is nothing to turn on. A short drag springs back.
+
+- The `close` event says `reason: 'swipe'`.
+- `dismissible={false}` turns it off. An inline or docked drawer can't be swiped.
+- A drag that starts on a button, a link or a field is not a swipe. In a list that can still
+  scroll that way, the list scrolls first.
+
+### Docked on a wide window, a sheet on a narrow one
+
+```tsx
+<Drawer.Root model={() => state.filters} modal={{ below: 'md' }} label="Filters">
+    <Drawer.Trigger>Filters</Drawer.Trigger>
+    <Drawer.Panel measure="xs">
+        …
+        <Drawer.Close>Close</Drawer.Close>
+    </Drawer.Panel>
+</Drawer.Root>
+```
+
+Below the design system's `md` breakpoint this is a modal sheet that the trigger opens. From `md`
+up the panel is part of the page and always there, and the trigger and the close button are
+hidden.
+
+- **The model is for the sheet only.** A docked panel ignores it.
+- **Resizing is not closing.** When the window grows while the sheet is open, the model becomes
+  `false`, but `openChange` and `close` don't fire. When it shrinks, the sheet starts closed.
+- **Focus** stays on the same element when an open sheet docks. When a docked panel that has focus
+  goes away, focus moves to the trigger.
+- **On the server** the panel renders docked, and the design system's CSS hides it on a narrow
+  window, so the first paint is right on both. Call `installThemes()` on the server too: it is
+  where zero learns the breakpoints.
+
+[Building an app shell](/zero/docs/app-shell/) puts this in a whole page, with the stylesheet it
+needs.
 
 ### Inline (non-modal)
 
@@ -72,8 +126,8 @@ panel. A recipe pins the panel with `inset-inline-start: 0` / `inset-inline-end:
 `modal={false}` opens with `show()` instead of `showModal()`: the panel renders in flow, the
 page beside it stays interactive, and there is no backdrop. Clicks elsewhere are a non-event —
 an inline drawer is furniture that survives them — while Escape still closes it, under
-`dismissible`, through zero's dismiss layer. `show()` provides no focus restore either, so
-zero covers that itself on close.
+`dismissible`. If a Menu, Select or Popover is open inside it, the first Escape closes that one.
+An inline drawer that is open from the start is open in the server's markup too.
 
 ### Naming a drawer without a heading
 
@@ -102,12 +156,19 @@ it is given up to it — its container inline, the viewport as a modal sheet —
 `measure="full"` is a full-screen sheet. Unset, each design system's own drawer width applies. Every shipped skin
 sizes the panel `box-sizing: border-box`, so its padding never pushes it past the measure.
 
+### Focus, scrolling and staying open
+
+`initialFocus`, `finalFocus`, `preventScroll`, `onEscapeKeyDown` and `onInteractOutside` work as on
+Dialog: see [Where focus goes](/zero/docs/components/dialog/#where-focus-goes) and
+[Keep it open](/zero/docs/components/dialog/#keep-it-open). Only a sheet stops the page from
+scrolling. An inline or docked drawer never does, and docking never moves focus.
+
 ### Why it closed
 
 The `close` event follows `openChange(false)` once per close with a `DrawerCloseDetail` —
 `{ reason, value? }` — exactly as on [Dialog](/zero/docs/components/dialog/#why-it-closed),
 without `cancel`: `reason` is `close` (a `Drawer.Close`), `escape`, `backdrop` (a scrim
-click) or `programmatic` (every close zero did not start). `Drawer.Close value="…"` comes back
+click), `swipe` or `programmatic` (every close zero did not start). `Drawer.Close value="…"` comes back
 as `value`, and a close the parent refuses is not reported.
 
 ```tsx
@@ -122,22 +183,25 @@ as `value`, and a close the parent refuses is not reported.
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
 | `trigger` | `button` | `open` \| `closed` | `disabled`, `focus-visible`, `pressed`, `press-animating` | `aria-haspopup="dialog"`, `aria-expanded`, `aria-controls`. Carries the variant axes. `asChild`. |
-| `panel` | `dialog` | `open` \| `closed` | — | `data-placement` from `start` \| `end`; `data-l-measure` from `measure`; `aria-labelledby` while a Title renders, else `aria-label` from `label`. |
+| `panel` | `dialog` | `open` \| `closed` | `swiping` | `data-placement` from `placement`; `data-l-dock` is `sheet` or `inline`; `data-l-measure` from `measure`; `--swipe-x` / `--swipe-y` while dragged; `aria-labelledby` while a Title renders, else `aria-label` from `label`. |
 | `backdrop` | *pseudo* | `open` \| `closed` | — | Renders no element on the web; projects onto `panel::backdrop`. |
 | `title` | `h2` | — | — | Inside `panel`. Offers `visuallyHidden` (`data-visually-hidden`). |
 | `close` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | Closes the drawer. Inside `panel`. `asChild`. |
 
 Drawer's Root renders a fragment, so there is no `root` part. The **trigger** is the carrier
-part: the variant axes live on `Drawer.Trigger`, and a design system's axis rules for the
-scope anchor there. The panel is a top-layer sibling of the trigger, so colour styles the
-trigger, never the panel.
+part: the variant axes live on `Drawer.Trigger`. The panel is not inside the trigger, so it
+renders the same `data-color`, `data-size` and `data-variant` itself, and a design system can
+style it by them.
 
 The backdrop is a real part that renders no element on the web: recipes style
 `parts.backdrop` and the compiler projects it onto
-`[data-scope="drawer"][data-part="panel"]::backdrop`, with states narrowing the panel. Modal
-and inline need no attribute of their own to tell apart — `:modal` is the platform's spelling
-of exactly that split, so a recipe writes `&:modal` for the trapped, scrimmed presentation
-and `&:not(:modal)` for the in-flow one. Both close and trigger publish
+`[data-scope="drawer"][data-part="panel"]::backdrop`, with states narrowing the panel.
+
+A recipe tells the two modes apart with `data-l-dock`: `sheet` for the modal panel, `inline` for an
+inline or docked one. Don't use `:modal` for this. It stops matching as soon as the drawer starts
+to close, and the panel would jump while it still slides out. With `modal={{ below: 'md' }}` the
+trigger, panel and close also carry `data-l-dock-above="md"`, and the kit writes the rules that hide
+and show them. Both close and trigger publish
 [press feedback](/zero/docs/behaviors/#press-feedback). See
 [The anatomy contract](/zero/docs/anatomy-contract/).
 
@@ -150,10 +214,15 @@ and `&:not(:modal)` for the in-flow one. Both close and trigger publish
 | `model` | `boolean` | — | Two-way binding of the open state. |
 | `defaultOpen` | `boolean` | `false` | Initial state when uncontrolled. |
 | `openChange` | event `(open: boolean)` | — | Fires whenever the open state changes. |
-| `close` | event `(detail: DrawerCloseDetail)` | — | Fires once per close, after `openChange(false)`: `{ reason, value? }`, `reason` one of `'close' \| 'escape' \| 'backdrop' \| 'programmatic'` (`DrawerCloseReason`). |
-| `modal` | `boolean` | `true` | `showModal()` (focus trap, inert background, backdrop) or inline `show()`. |
-| `dismissible` | `boolean` | `true` | Whether Escape and, for a modal drawer, a scrim click close it. |
-| `placement` | `'start' \| 'end'` | `'start'` | Which reading edge the panel sits on; rendered as `data-placement` on the panel. |
+| `close` | event `(detail: DrawerCloseDetail)` | — | Fires once per close, after `openChange(false)`: `{ reason, value? }`, `reason` one of `'close' \| 'escape' \| 'backdrop' \| 'swipe' \| 'programmatic'` (`DrawerCloseReason`). |
+| `modal` | `boolean \| { below: breakpoint }` | `true` | A modal sheet, inline, or a sheet below the breakpoint and docked from it up. Read once, when the drawer is created. |
+| `dismissible` | `boolean` | `true` | Whether Escape and, for a modal drawer, a scrim click or a swipe close it. |
+| `placement` | `'start' \| 'end' \| 'top' \| 'bottom'` | `'start'` | Which edge the panel sits on; rendered as `data-placement` on the panel. |
+| `escapeKeyDown` | event `(e: KeyboardEvent)` | — | Before Escape closes it. `preventDefault()` keeps it open. |
+| `interactOutside` | event `(e: InteractOutsideEvent)` | — | Before a scrim press closes it. `preventDefault()` keeps it open. |
+| `initialFocus` | `() => HTMLElement \| null` | — | What to focus on open. |
+| `finalFocus` | `() => HTMLElement \| null` | — | What to focus after close. |
+| `preventScroll` | `boolean` | `true` | Keep the page from scrolling while the sheet is open. |
 | `label` | `string` | — | Accessible name of the panel when no `Drawer.Title` renders. |
 
 ### `Drawer.Trigger`
@@ -193,17 +262,18 @@ and `&:not(:modal)` for the in-flow one. Both close and trigger publish
 | Interaction | Modal | Inline (`modal={false}`) |
 |---|---|---|
 | Escape | Closes, via the native `cancel` event, when `dismissible`. | Closes through zero's dismiss layer, when `dismissible`. |
-| Scrim click | Closes when `dismissible`; only a pointer outside the panel's box counts, so a click on the panel's own padding does not. | No backdrop; clicks elsewhere are not an event. |
+| Scrim click | Closes when `dismissible`. The press must start and end on the scrim. | No backdrop; clicks elsewhere are not an event. |
+| Swipe to its edge | Closes when `dismissible`. | — |
 | Tab | Trapped inside the panel by the platform. | Moves freely between the panel and the page. |
-| Focus on close | Restored by the platform. | Restored by zero. |
+| Focus on close | Goes back to where it was, or to `finalFocus`. | The same, unless the user moved it outside the panel. |
 
 ## In the shipped design systems
 
 `@sigx/zero-basic` and `@sigx/zero-daisyui` both wire `color` (the eight recommended roles)
 and `size` (`xs`–`xl`) on the drawer **trigger**, in each skin's own button idiom. Neither
 wires a `variant` or any `mods` on the scope. The panel, backdrop, title and close parts are
-styled by every shipped design system, including the slide transition keyed on
-`data-placement` and the `:modal` scrim.
+styled by every shipped design system. In daisyUI a sheet slides in from
+its edge, unless the user asked for reduced motion. In basic it fades.
 
 ## Related
 

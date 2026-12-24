@@ -1,6 +1,6 @@
 ---
 title: Behaviors
-description: "The headless behaviors @sigx/zero's components are built from — controllable state, SSR-safe ids, list and tree registration, roving focus, typeahead, dismissal, anchor positioning with virtual anchors, press feedback, spin press and focus management — all public on @sigx/zero/behaviors"
+description: "The headless behaviors @sigx/zero's components are built from — controllable state, SSR-safe ids, list and tree registration, roving focus, typeahead, dismissal, anchor positioning with virtual anchors, press feedback, spin press, swipe to dismiss, hover intent, hotkeys and focus management — all public on @sigx/zero/behaviors"
 layout: docs
 category: Concepts
 order: 42
@@ -18,8 +18,8 @@ import {
     createControllableState, createId, zeroPlugin,
     createListController, createRovingKeydown, createTypeahead, createTreeController,
     createDismissable, createAnchorPosition, pointAnchor, fixedPositionStrategy,
-    createPressFeedback, createSpinPress,
-    createFocusRestore, focusFirst, getTabbables, isFocusVisible,
+    createPressFeedback, createSpinPress, createSwipe, createHoverIntent, createHotkeys,
+    createFocusRestore, focusFirst, getTabbables, isFocusable, isFocusVisible,
     useFieldContext, provideFieldContext, createFormControl, onFormReset,
     createCollection, createListbox, createListboxItem, syncPopover,
     createVirtualList, createAutosize,
@@ -100,6 +100,12 @@ component syncs the native event back into its model instead. Combobox uses it b
 `popover="manual"` popup must survive a caret click; a non-modal Dialog uses it because a
 non-modal `<dialog>` fires no `cancel`.
 
+It leaves an Escape alone that something inside has already handled (`defaultPrevented`), or that
+belongs to a popover or modal open inside the surface.
+
+`onEscapeKeyDown(e)` and `onInteractOutside(e)` run before it dismisses. `preventDefault()` in one
+of them keeps the surface open.
+
 ## Positioning
 
 The `popover` attribute lifts an element into the top layer but does not position it.
@@ -111,15 +117,30 @@ open/close transition — a second right-click re-anchoring an open context menu
 The strategy is pluggable through the `PositionStrategy` interface
 (`apply(anchor, floating, opts) → cleanup`). The built-in `fixedPositionStrategy` computes
 fixed coordinates from the anchor rect — `placement` (default `bottom`), `offset` (default
-`6`), viewport flip (default on) and shifting into the viewport — and tracks scroll and
-resize. A richer engine such as `@floating-ui/dom` fits the same interface without zero
+`6`), viewport flip (default on) and shifting into the viewport — and tracks scroll, and any
+change in size of the window, the anchor or the popup. A richer engine such as `@floating-ui/dom` fits the same interface without zero
 depending on it. Whatever the strategy, it stamps the popup's `data-placement` with where it
 *actually* landed after flipping.
+
+- **Flipping** looks only at the direction the popup opens in. A `bottom-start` menu goes to the top
+  when there is no room below; too little room at the side just shifts it.
+- **`-start` and `-end`** follow the reading direction above and below the anchor: under RTL,
+  `bottom-start` lines up with the right edge. The bare `start` and `end` are the side itself.
+- **`collisionPadding`** (default `8`) is the space kept to the edge of the window, and
+  **`alignOffset`** moves a `-start` or `-end` popup along the edge.
+- **`getArrow`** and **`arrowPadding`** (default `8`) place an arrow in the popup.
+
+The strategy also writes what a stylesheet can't know, as custom properties on the popup:
+`--anchor-width`, `--anchor-height`, `--available-width`, `--available-height` and
+`--transform-origin`; and `--arrow-x` or `--arrow-y` on the arrow.
+[Recipes](/zero/docs/recipes/#popups) shows what they are for. `POSITION_PROPERTIES` and
+`ARROW_PROPERTIES` in `@sigx/zero/contract` list them.
 
 An anchor is anything that can report a client rect: an element, or a **virtual anchor**.
 `pointAnchor(x, y, size?)` builds one at client coordinates — what `Menu.ContextTrigger`
 anchors to under a right-click. The rect is captured once; a moved pointer means a new
-`pointAnchor` plus `update()`.
+`pointAnchor` plus `update()`. A virtual anchor that stands for something in an element can name it
+as `contextElement`; the reading direction is then taken from there.
 
 ## Press feedback
 
@@ -167,14 +188,108 @@ wherever the pointer is released, and dragging off the trigger stops the repeat.
 `stop()` from `onUnmounted`. Keyboard needs none of this — a held arrow key auto-repeats
 `keydown` natively.
 
+## Swipe to dismiss
+
+`createSwipe({ el, direction, onDismiss })` lets the user drag a part away. Toast and Drawer use
+it. Call it when the element exists, in `onMounted`:
+
+```tsx
+import { component, onMounted, onUnmounted, type Define } from 'sigx';
+import { createSwipe, type Swipe } from '@sigx/zero/behaviors';
+
+type NoticeProps = Define.Event<'dismiss', void> & Define.Slot<'default'>;
+
+export const Notice = component<NoticeProps>(({ slots, emit }) => {
+    let el: HTMLElement | null = null;
+    let swipe: Swipe | undefined;
+    onMounted(() => {
+        if (el) swipe = createSwipe({ el, direction: () => 'end', onDismiss: () => emit('dismiss') });
+    });
+    onUnmounted(() => swipe?.destroy());
+
+    return () => (
+        <div data-scope="notice" data-part="root" ref={(node: HTMLElement | null) => { el = node; }}>
+            {slots.default?.()}
+        </div>
+    );
+});
+```
+
+- `direction` is `up`, `down`, `left`, `right`, or `start` / `end`, which follow the reading
+  direction.
+- `threshold` is the distance in px that dismisses (default `50`). A quick flick does so earlier:
+  `velocity`, in px per ms (default `0.11`).
+- `enabled` says whether a press may start a swipe now. `reset()` puts the part back.
+
+While it is dragged, the part has `data-swiping`, and `--swipe-x` / `--swipe-y` say how far. The
+stylesheet does the moving; see
+[Recipes](/zero/docs/recipes/#swipe-to-dismiss).
+
+## Hover intent
+
+`createHoverIntent(setOpen)` holds the timers of a surface that opens on hover, as Tooltip and
+HoverCard do: `open(delay)`, `close(delay)`, `cancelClose()` and `cancel()`. One call replaces the one
+before. Call `cancel()` from `onUnmounted`.
+
+## Hotkeys
+
+`createHotkeys(bindings, options?)` is the behavior behind the
+[Hotkeys](/zero/docs/components/hotkeys/) component.
+
+## Popups that carry the trigger's axes
+
+`color="error"` on a trigger should be able to reach the popup, but the popup isn't inside the
+trigger. `createAxisMirror()` hands the attributes over. Zero's popups use it, and so can yours:
+
+```tsx
+import { component, defineInjectable, defineProvide, onUnmounted, type Define } from 'sigx';
+import { createAxisMirror, INERT_AXIS_MIRROR } from '@sigx/zero/behaviors';
+import { variantAttrs, type WithVariantAxesOpen } from '@sigx/zero/contract';
+
+const useAxes = defineInjectable(() => INERT_AXIS_MIRROR);
+
+export const PeekRoot = component<Define.Slot<'default'>>(({ slots }) => {
+    const axes = createAxisMirror();
+    defineProvide(useAxes, () => axes);
+    return () => <>{slots.default?.()}</>;
+});
+
+export const PeekTrigger = component<WithVariantAxesOpen<'acme-peek'> & Define.Slot<'default'>>(({ props, slots }) => {
+    onUnmounted(useAxes().publish(() => variantAttrs(props)));
+    return () => (
+        <button type="button" data-scope="acme-peek" data-part="trigger" {...variantAttrs(props)}>
+            {slots.default?.()}
+        </button>
+    );
+});
+
+export const PeekPopup = component<Define.Slot<'default'>>(({ slots }) => {
+    const axes = useAxes();
+    return () => (
+        <div popover="auto" data-scope="acme-peek" data-part="popup" {...axes.attrs()}>
+            {slots.default?.()}
+        </div>
+    );
+});
+```
+
+Set `mirrorsAxes: true` on the popup in the [anatomy](/zero/docs/anatomy-contract/), so that the kit
+writes the design system's axis rules for it.
+
 ## Focus
 
 - `isFocusVisible(el)` — the platform's `:focus-visible` heuristic, read at focus time so a
   component can publish the `focus-visible` flag on a different element.
-- `createFocusRestore(isOpen)` — restore focus to the previously focused element when
+- `createFocusRestore(isOpen, options?)` — restore focus to the previously focused element when
   `isOpen()` turns false; the cover for surfaces the platform does not restore for
-  (`show()` dialogs, popovers).
-- `focusFirst(container)` / `getTabbables(container)` — move focus into a surface on open.
+  (`show()` dialogs, popovers). Pass `getSurface`, and focus that the user has already moved out of
+  the surface stays where it is. `target` names another place to go, `fallback` is for when the
+  old element is gone, usually the trigger, and `skip` returns `true` for a close that should leave
+  focus alone.
+- `focusFirst(container)` — move focus into a surface on open.
+- `getTabbables(container)` — what Tab stops on, in order. It leaves out what can't take focus:
+  disabled (also by a `<fieldset>`), `inert` or not visible. A radio group counts once.
+- `isFocusable(el)` — whether an element can take focus right now.
 
 ## Field context
 
@@ -258,7 +373,7 @@ renders the rows (it throws outside one).
 import { component, type Define } from 'sigx';
 import { createVirtualList } from '@sigx/zero/behaviors';
 
-type TranscriptProps = Define.Prop<'messages', { id: string; text: string }[]>;
+type TranscriptProps = Define.Prop<'messages', { id: string; text: string }[], true>;
 
 const Transcript = component<TranscriptProps>(({ props }) => {
     const v = createVirtualList({

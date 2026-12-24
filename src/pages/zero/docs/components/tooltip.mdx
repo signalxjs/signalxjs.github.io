@@ -1,6 +1,6 @@
 ---
 title: "Tooltip"
-description: "The @sigx/zero Tooltip component — a hover- and focus-intent label on popover=\"manual\", rendering the trigger / popup anatomy with openDelay, closeDelay and placement, and an Escape that dismisses from anywhere."
+description: "The @sigx/zero Tooltip component — a hover- and focus-intent label on popover=\"manual\", for a short label on an icon button, with delays that a toolbar can share."
 layout: docs
 category: ["Components", "Overlays"]
 order: 204
@@ -19,8 +19,8 @@ elsewhere — and the trigger references it through `aria-describedby` while it 
 import { Tooltip } from '@sigx/zero/tooltip';
 ```
 
-`Tooltip` is a compound: `Tooltip.Root`, `Tooltip.Trigger`, `Tooltip.Popup`. It is also
-re-exported from the `@sigx/zero` root, together with `tooltipAnatomy` and
+`Tooltip` is a compound: `Tooltip.Root`, `Tooltip.Trigger`, `Tooltip.Popup`, `Tooltip.Arrow`,
+`Tooltip.Group`. It is also re-exported from the `@sigx/zero` root, together with `tooltipAnatomy` and
 `useTooltipContext`.
 
 ## Usage
@@ -44,21 +44,33 @@ const SaveButton = component(({ signal }) => {
 ```
 
 `model={() => state.hint}` binds the open state both ways; the usual composition leaves it
-off and lets hover and focus drive the tooltip, with `openChange` reporting each change. There
-is no `defaultOpen` — a tooltip starts closed. See [Models](/zero/docs/models/).
+off and lets hover and focus drive the tooltip, with `openChange` reporting each change. See
+[Models](/zero/docs/models/). `Tooltip.Root` renders no element of its own.
 
-`Tooltip.Root` renders no element of its own — it only provides context. The tooltip opens
-immediately on focus and after `openDelay` on hover; it closes on blur or pointer-leave after
-`closeDelay`. Moving the pointer onto the popup itself keeps it open.
+### When it opens and closes
 
-### Delays
+- It opens 600 ms (`openDelay`) after the mouse comes to rest on the trigger, and at once on
+  keyboard focus. A click that focuses the trigger does not open it.
+- A press closes it, and it stays closed until the pointer has left. So it doesn't cover the menu or
+  dialog that the button opens.
+- It closes 120 ms after the pointer leaves, and at once when focus does. In that time the pointer
+  can move onto the tooltip, which keeps it open. `closeDelay` sets one time for both.
+- Touch does not open it. Don't put anything in a tooltip that a phone user needs.
+
+### Several in a row
 
 ```tsx
-<Tooltip.Root openDelay={300} closeDelay={100}>…</Tooltip.Root>
+<Tooltip.Group>
+    <Tooltip.Root>…</Tooltip.Root>
+    <Tooltip.Root>…</Tooltip.Root>
+    <Tooltip.Root>…</Tooltip.Root>
+</Tooltip.Group>
 ```
 
-`openDelay` is the hover intent — focus opens at once regardless. A non-zero `closeDelay`
-lets the pointer cross the gap between trigger and popup without the tooltip flickering.
+In a toolbar, only the first tooltip should make the user wait. In a `Tooltip.Group`, once one has
+opened, the next opens at once, and the first closes. This holds for 300 ms (`skipDelay`) after one
+has closed. `openDelay` and `closeDelay` on the group are for every tooltip that doesn't set its own.
+The group renders no element.
 
 ### Placement
 
@@ -68,7 +80,8 @@ lets the pointer cross the gap between trigger and popup without the tooltip fli
 
 `placement` accepts the fourteen placement names; the position behavior flips when there is
 no room and stamps the resolved value as `data-placement` on the popup. `offset` is the gap in
-px, and `positionStrategy` swaps the positioning implementation. See
+px. A `Tooltip.Arrow` in the popup points at the trigger. `alignOffset`, `collisionPadding` and
+`arrowPadding` are as on [Popover](/zero/docs/components/popover/#placement-and-offset), and `positionStrategy` swaps the positioning implementation. See
 [Positioning](/zero/docs/behaviors/#positioning).
 
 ### The trigger is the described element
@@ -85,10 +98,11 @@ control, as above, so the anatomy lands on the element that already has its own 
 |---|---|---|---|---|
 | `trigger` | `button` | `open` \| `closed` | `disabled` | `aria-describedby` → the popup while open. The anchor. Carries the variant axes. `asChild`. |
 | `popup` | `div` | `open` \| `closed` | — | `popover="manual"`, `role="tooltip"`, `data-placement` (resolved). |
+| `arrow` | `span` | — | — | Only when you render it. `aria-hidden`. Inside `popup`. |
 
 Tooltip's Root renders a fragment, so there is no `root` part. The **trigger** is the carrier
-part: the variant axes live on `Tooltip.Trigger`, and a design system's axis rules for the
-scope anchor there. Because the trigger declares only `disabled`, a design system author
+part: the variant axes live on `Tooltip.Trigger`, and the popup renders the same attributes, so a
+design system can style it by them. Because the trigger declares only `disabled`, a design system author
 should reuse their overlay-trigger shape for it — not the pressed / press-animating states of
 their button recipe, which will never match here. See
 [The anatomy contract](/zero/docs/anatomy-contract/).
@@ -102,10 +116,13 @@ their button recipe, which will never match here. See
 | `model` | `boolean` | — | Two-way binding of the open state. |
 | `defaultOpen` | `boolean` | `false` | Initial state when uncontrolled. |
 | `openChange` | event `(open: boolean)` | — | Fires whenever the open state changes. |
-| `openDelay` | `number` | `600` | Hover intent before opening, in ms; focus opens immediately. |
-| `closeDelay` | `number` | `0` | Delay before closing after pointer-leave or blur, in ms. |
+| `openDelay` | `number` | `600` | How long the mouse rests before it opens, in ms. Keyboard focus opens it at once. |
+| `closeDelay` | `number` | `120` for the pointer, `0` for focus | Delay before closing, in ms. Set, it is used for both. |
 | `placement` | `Placement` | `'top'` | Preferred side and alignment; the resolved value renders as `data-placement` on the popup. |
 | `offset` | `number` | `6` | Gap between the trigger and the popup, in px. |
+| `alignOffset` | `number` | `0` | Shift along the edge for a `-start` / `-end` placement, in px. |
+| `collisionPadding` | `number` | `8` | Space kept to the edge of the window, in px. |
+| `arrowPadding` | `number` | `8` | Space between the arrow and the popup's corners, in px. |
 | `positionStrategy` | `PositionStrategy` | fixed-coordinates | Replaces the positioning implementation. |
 
 ### `Tooltip.Trigger`
@@ -117,16 +134,25 @@ their button recipe, which will never match here. See
 | `asChild` | `boolean` | `false` | Render through the default slot, which receives the part bag. |
 | `class` | `string` | — | Extra classes. |
 
-### `Tooltip.Popup`
+### `Tooltip.Popup`, `Tooltip.Arrow`
 
 Only `class`.
+
+### `Tooltip.Group`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `openDelay` | `number` | `600` | For every tooltip in the group without its own. |
+| `closeDelay` | `number` | as on the root | For every tooltip in the group without its own. |
+| `skipDelay` | `number` | `300` | How long after one closes the next opens at once, in ms. |
 
 ## Keyboard and dismissal
 
 | Interaction | Action |
 |---|---|
-| Focus the trigger | Opens immediately. |
-| Blur the trigger | Closes after `closeDelay`. |
+| Focus the trigger with the keyboard | Opens immediately. |
+| Press the trigger | Closes; stays closed until the pointer leaves. |
+| Blur the trigger | Closes, after `closeDelay` when it is set. |
 | Escape | Closes wherever focus is — a document-level listener covers hover-opened tooltips too — and clears any pending hover-open so it cannot reappear. |
 | Click outside | Not a dismissal; the tooltip is `popover="manual"`. |
 
@@ -137,9 +163,10 @@ Escape never moves focus; the tooltip closes and the user stays where they were.
 `@sigx/zero-basic` and `@sigx/zero-daisyui` both wire `color` (the eight recommended roles)
 and `size` (`xs`–`xl`) on the tooltip **trigger**. Neither wires a `variant` or any `mods` on
 the scope. The popup is styled by every shipped design system, including the `open` / `closed`
-transition and a placement-keyed arrow.
+transition and the arrow.
 
 ## Related
 
+[`Hover Card`](/zero/docs/components/hover-card/) for a preview of a link ·
 [`Popover`](/zero/docs/components/popover/) when the surface holds interactive content ·
 [`Kbd`](/zero/docs/components/kbd/) for showing the shortcut a tooltip describes.
