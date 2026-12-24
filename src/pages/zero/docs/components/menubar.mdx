@@ -1,0 +1,106 @@
+---
+title: "Menubar"
+description: "The @sigx/zero Menubar component — a row of menus like File, Edit and View, with one tab stop, arrow keys between the menus and switching on hover."
+layout: docs
+category: ["Components", "Overlays"]
+order: 208
+---
+
+# Menubar
+
+<p class="lede">The File, Edit, View row of a desktop app. Each menu in it is an ordinary
+<a href="/zero/docs/components/menu/">Menu</a>; the bar adds the arrow keys between them.</p>
+
+## Import
+
+```tsx
+import { Menubar } from '@sigx/zero/menubar';
+```
+
+`Menubar` has one part, `Menubar.Root`. It is also re-exported from the `@sigx/zero` root, together
+with `menubarAnatomy` and `useMenubarContext`.
+
+## Usage
+
+```tsx
+import { component } from 'sigx';
+import { Menu } from '@sigx/zero/menu';
+import { Menubar } from '@sigx/zero/menubar';
+
+const EditorMenu = component(() => () => (
+    <Menubar.Root aria-label="Editor">
+        <Menu.Root value="file" onSelect={(item) => console.log(item)}>
+            <Menu.Trigger>File</Menu.Trigger>
+            <Menu.Popup>
+                <Menu.Item value="new">New</Menu.Item>
+                <Menu.Item value="open">Open…</Menu.Item>
+            </Menu.Popup>
+        </Menu.Root>
+        <Menu.Root value="edit" onSelect={(item) => console.log(item)}>
+            <Menu.Trigger>Edit</Menu.Trigger>
+            <Menu.Popup>
+                <Menu.Item value="undo">Undo</Menu.Item>
+                <Menu.Item value="redo">Redo</Menu.Item>
+            </Menu.Popup>
+        </Menu.Root>
+    </Menubar.Root>
+));
+```
+
+Give every `Menu.Root` in the bar a `value`, and the bar a name with `aria-label`.
+
+To open a menu yourself, bind the bar's model: it holds the `value` of the open menu, or `''`. The
+`model` and `defaultOpen` of the menus inside are not used.
+
+Use it for the commands of an app. For links to the pages of a site, use
+[`NavList`](/zero/docs/components/nav-list/).
+
+## Keyboard and pointer
+
+| Key | Action |
+|---|---|
+| Tab | Into the bar, to the menu that last had focus, and out again. |
+| ArrowLeft / ArrowRight | The menu before / after. Swapped under RTL. |
+| Home / End | The first / last menu. |
+| ArrowDown, Enter or Space | Open the menu on its first item. ArrowUp opens on the last one. |
+| ArrowLeft / ArrowRight in an open menu | Close it and open the one next to it. On an item with a submenu, the arrow that opens it opens the submenu. |
+| Escape | Close the menu; focus goes to its trigger. |
+
+While a menu is open, pointing at another one switches to it.
+
+With `orientation="vertical"`, ArrowUp and ArrowDown move between the menus, and ArrowRight
+(ArrowLeft under RTL), Enter or Space opens one.
+
+## Anatomy
+
+| Part | Element | States | Flags | Notes |
+|---|---|---|---|---|
+| `root` | `div` | — | `disabled` | `role="menubar"`, `aria-orientation`, `data-orientation`. Carries the variant axes. |
+
+In a bar, a `Menu.Trigger` has `role="menuitem"`. Everything else is as on the
+[Menu](/zero/docs/components/menu/#anatomy) page.
+
+## Props
+
+### `Menubar.Root`
+
+| Prop | Type | Default | Description |
+|---|---|---|---|
+| `model` | `string` | — | Two-way binding: the `value` of the open menu, `''` for none. |
+| `defaultValue` | `string` | `''` | The menu that is open at first when uncontrolled. |
+| `valueChange` | event `(value: string)` | — | Fires when another menu opens, or the open one closes. |
+| `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Which arrow keys move between the menus. |
+| `loop` | `boolean` | `true` | From the last menu to the first, and back. |
+| `disabled` | `boolean` | `false` | Turns every menu off. |
+| `color` / `size` / `variant` / `axes` / `mods` | design-system vocabulary | — | The [variant axes](/zero/docs/variant-axes/) for the scope. |
+| `class` | `string` | — | Extra classes. |
+
+## In the shipped design systems
+
+`@sigx/zero-basic` and `@sigx/zero-daisyui` both wire `color` (the eight recommended roles) and
+`size` (`xs`–`xl`) on the bar.
+
+## Related
+
+[`Menu`](/zero/docs/components/menu/) for a single menu ·
+[Keyboard shortcuts](/zero/docs/components/hotkeys/) for the keys behind the items.
