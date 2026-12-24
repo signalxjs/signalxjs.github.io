@@ -55,6 +55,14 @@ npx sigx ssg build [--config <path>] [--verbose] [--drafts] [--concurrency <n>]
 
 Each rendered page is written to `<outDir>/<path>/index.html` (a `404` page becomes a root `404.html`). Per-page head tags (title, description, canonical, Open Graph, Twitter) are injected at the page's head marker. A failed page render fails the build with a non-zero exit. The build works zero-config too — without a `vite.config`, the same plugin set the dev server assembles is injected automatically.
 
+### Production code
+
+A build contains the production versions of SignalX and your packages: smaller, and without development warnings. In your own code, `import.meta.env.DEV` is `false` and `import.meta.env.PROD` is `true`, also while the pages are rendered.
+
+This needs `NODE_ENV` to be unset or `production`. With another value the site gets development code, and the build ends with a warning.
+
+Up to version 0.23.0, a site without a `base` in `ssg.config.ts` got development code unless you set `NODE_ENV=production` yourself. Update to 0.23.1 to fix that.
+
 ## sigx ssg preview
 
 Previews the production build locally through the Vite preview server. The default port is 4173.

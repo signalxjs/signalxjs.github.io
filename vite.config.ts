@@ -70,9 +70,9 @@ export default defineConfig(({ command }) => ({
      * and absent from anything built. `command` is the reliable signal:
      * 'serve' for the dev server, 'build' for every build.
      *
-     * `import.meta.env.DEV` is NOT usable here — it is true during the SSG's
-     * prerender step, so gating on it renders the area into the static HTML
-     * that ships. See SHOW_ACTORS in src/lib/family.ts.
+     * Not `import.meta.env.DEV`: that follows NODE_ENV, so a build with
+     * another NODE_ENV would show the area. (Before ssg 0.23.1 every build
+     * of this site did.) See SHOW_ACTORS in src/lib/family.ts.
      */
     define: {
         __SIGX_SHOW_UNRELEASED__: JSON.stringify(command === 'serve'),
