@@ -59,13 +59,35 @@ With no children the viewport renders the stock composition for each toast: a `R
 | `useToaster` | Injectable: a provided instance, else the singleton in the browser, else a fresh empty manager per resolution on the server — so requests never share toasts. |
 
 A `Toaster` exposes `toasts()` (mounted, oldest first), `count()` (mounted plus queued),
-`create`, `update`, `dismiss(id?)` (begin the exit; all toasts when no id), `remove(id?)`
+`create`, `update`, `dismiss(id?, reason?)` (begin the exit; all toasts when no id), `remove(id?)`
 (drop with no exit), and `pause()` / `resume()`, which the viewport calls while the pointer or
 focus is inside it so a toast never disappears under the user's hand.
 
 `ToastOptions` is `id`, `title`, `description`, `color`, `role` (`'status'` announces politely
 — the default — `'alert'` interrupts), `duration` (ms; `Infinity` is sticky), `action`
-(`label` + optional `onClick`) and `data` (an app payload for custom slots).
+(`label` + optional `onClick`), `onDismiss` and `data` (an app payload for custom slots).
+
+### Swipe to dismiss
+
+A toast can be swiped away toward the side it sits on: to the end for `bottom-end`, up for `top`.
+`swipeDirection` on the viewport picks another direction, and `false` turns it off. While a toast
+is dragged, no toast times out.
+
+### Why it went away
+
+`onDismiss` in the options runs once, when the toast starts to leave. Here the message is deleted
+for good unless the user chose Undo:
+
+```ts
+const id = toast({
+    title: 'Message deleted',
+    action: { label: 'Undo', onClick: () => toaster().dismiss(id) },
+    onDismiss: (reason) => { if (reason !== 'programmatic') deleteForGood(); },
+});
+```
+
+`reason` is `timeout`, `close` (the close button), `escape`, `swipe` or `programmatic` (your own
+`dismiss()`). `dismiss(id, reason)` reports another one, and `remove(id)` reports nothing.
 
 ### Composing your own toast
 
@@ -100,7 +122,7 @@ both flow through the same variant pass-through.
 | Part | Element | States | Flags | Notes |
 |---|---|---|---|---|
 | `viewport` | `ol` | — | — | `popover="manual"`, `role="region"`, `aria-label` (default "Notifications"), `tabIndex=-1`, `data-placement`. |
-| `root` | `li` | `open` \| `closed` | — | `role="status"` or `alert`, `aria-atomic`, `aria-labelledby` / `aria-describedby` while a Title / Description renders, `data-placement`, `--toast-index` / `--toast-count`. Carries the variant axes. Inside `viewport`. |
+| `root` | `li` | `open` \| `closed` | `swiping` | `role="status"` or `alert`, `aria-atomic`, `aria-labelledby` / `aria-describedby` while a Title / Description renders, `data-placement`, `--toast-index` / `--toast-count`, `--swipe-x` / `--swipe-y` while dragged. Carries the variant axes. Inside `viewport`. |
 | `title` | `div` | — | — | Inside `root`. |
 | `description` | `div` | — | — | Inside `root`. |
 | `action` | `button` | — | `disabled`, `focus-visible`, `pressed`, `press-animating` | The optional action. Inside `root`. `asChild`. |
@@ -128,6 +150,7 @@ itself while the queue is non-empty and hides when it drains.
 |---|---|---|---|
 | `placement` | `ToastPlacement` | `'bottom-end'` | Which edge slot the stack occupies; rendered as `data-placement` on viewport and roots. |
 | `label` | `string` | `'Notifications'` | Accessible name of the region. |
+| `swipeDirection` | `SwipeDirection \| false` | the side of `placement` | Which way a toast is swiped away: `'start'`, `'end'`, `'up'`, `'down'`, `'left'`, `'right'`. `false` turns it off. |
 | `toaster` | `Toaster` | the injected / singleton toaster | Bind to a specific queue. |
 | `class` | `string` | — | Extra classes. |
 
@@ -169,6 +192,8 @@ Only `class`.
 |---|---|
 | Pointer or focus enters the viewport | Auto-dismiss timers pause, banking the time left. |
 | Pointer or focus leaves the viewport | Timers resume. |
+| Swipe toward its side | Dismiss that toast. |
+| Escape on a toast | Dismiss that toast. |
 | Enter / Space on `Close` | Dismiss that toast. |
 | Enter / Space on `Action` | Run the action; the toast stays until dismissed or timed out. |
 

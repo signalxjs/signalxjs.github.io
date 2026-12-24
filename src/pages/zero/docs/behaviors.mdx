@@ -1,6 +1,6 @@
 ---
 title: Behaviors
-description: "The headless behaviors @sigx/zero's components are built from — controllable state, SSR-safe ids, list and tree registration, roving focus, typeahead, dismissal, anchor positioning with virtual anchors, press feedback, spin press and focus management — all public on @sigx/zero/behaviors"
+description: "The headless behaviors @sigx/zero's components are built from — controllable state, SSR-safe ids, list and tree registration, roving focus, typeahead, dismissal, anchor positioning with virtual anchors, press feedback, spin press, swipe to dismiss and focus management — all public on @sigx/zero/behaviors"
 layout: docs
 category: Concepts
 order: 42
@@ -18,8 +18,8 @@ import {
     createControllableState, createId, zeroPlugin,
     createListController, createRovingKeydown, createTypeahead, createTreeController,
     createDismissable, createAnchorPosition, pointAnchor, fixedPositionStrategy,
-    createPressFeedback, createSpinPress,
-    createFocusRestore, focusFirst, getTabbables, isFocusVisible,
+    createPressFeedback, createSpinPress, createSwipe,
+    createFocusRestore, focusFirst, getTabbables, isFocusable, isFocusVisible,
     useFieldContext, provideFieldContext, createFormControl, onFormReset,
     createCollection, createListbox, createListboxItem, syncPopover,
     createVirtualList, createAutosize,
@@ -100,6 +100,12 @@ component syncs the native event back into its model instead. Combobox uses it b
 `popover="manual"` popup must survive a caret click; a non-modal Dialog uses it because a
 non-modal `<dialog>` fires no `cancel`.
 
+It leaves an Escape alone that something inside has already handled (`defaultPrevented`), or that
+belongs to a popover or modal open inside the surface.
+
+`onEscapeKeyDown(e)` and `onInteractOutside(e)` run before it dismisses. `preventDefault()` in one
+of them keeps the surface open.
+
 ## Positioning
 
 The `popover` attribute lifts an element into the top layer but does not position it.
@@ -167,14 +173,56 @@ wherever the pointer is released, and dragging off the trigger stops the repeat.
 `stop()` from `onUnmounted`. Keyboard needs none of this — a held arrow key auto-repeats
 `keydown` natively.
 
+## Swipe to dismiss
+
+`createSwipe({ el, direction, onDismiss })` lets the user drag a part away. Toast and Drawer use
+it. Call it when the element exists, in `onMounted`:
+
+```tsx
+import { component, onMounted, onUnmounted, type Define } from 'sigx';
+import { createSwipe, type Swipe } from '@sigx/zero/behaviors';
+
+type NoticeProps = Define.Event<'dismiss', void> & Define.Slot<'default'>;
+
+export const Notice = component<NoticeProps>(({ slots, emit }) => {
+    let el: HTMLElement | null = null;
+    let swipe: Swipe | undefined;
+    onMounted(() => {
+        if (el) swipe = createSwipe({ el, direction: () => 'end', onDismiss: () => emit('dismiss') });
+    });
+    onUnmounted(() => swipe?.destroy());
+
+    return () => (
+        <div data-scope="notice" data-part="root" ref={(node: HTMLElement | null) => { el = node; }}>
+            {slots.default?.()}
+        </div>
+    );
+});
+```
+
+- `direction` is `up`, `down`, `left`, `right`, or `start` / `end`, which follow the reading
+  direction.
+- `threshold` is the distance in px that dismisses (default `50`). A quick flick does so earlier:
+  `velocity`, in px per ms (default `0.11`).
+- `enabled` says whether a press may start a swipe now. `reset()` puts the part back.
+
+While it is dragged, the part has `data-swiping`, and `--swipe-x` / `--swipe-y` say how far. The
+stylesheet does the moving; see
+[Recipes](/zero/docs/recipes/#swipe-to-dismiss).
+
 ## Focus
 
 - `isFocusVisible(el)` — the platform's `:focus-visible` heuristic, read at focus time so a
   component can publish the `focus-visible` flag on a different element.
-- `createFocusRestore(isOpen)` — restore focus to the previously focused element when
+- `createFocusRestore(isOpen, options?)` — restore focus to the previously focused element when
   `isOpen()` turns false; the cover for surfaces the platform does not restore for
-  (`show()` dialogs, popovers).
-- `focusFirst(container)` / `getTabbables(container)` — move focus into a surface on open.
+  (`show()` dialogs, popovers). Pass `getSurface`, and focus that the user has already moved out of
+  the surface stays where it is. `target` names another place to go, and `fallback` is for when the
+  old element is gone, usually the trigger.
+- `focusFirst(container)` — move focus into a surface on open.
+- `getTabbables(container)` — what Tab stops on, in order. It leaves out what can't take focus:
+  disabled (also by a `<fieldset>`), `inert` or not visible. A radio group counts once.
+- `isFocusable(el)` — whether an element can take focus right now.
 
 ## Field context
 
@@ -258,7 +306,7 @@ renders the rows (it throws outside one).
 import { component, type Define } from 'sigx';
 import { createVirtualList } from '@sigx/zero/behaviors';
 
-type TranscriptProps = Define.Prop<'messages', { id: string; text: string }[]>;
+type TranscriptProps = Define.Prop<'messages', { id: string; text: string }[], true>;
 
 const Transcript = component<TranscriptProps>(({ props }) => {
     const v = createVirtualList({
