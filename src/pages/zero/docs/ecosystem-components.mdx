@@ -1,6 +1,6 @@
 ---
 title: Building your own component
-description: "Shipping a component @sigx/zero does not — as a peer package built from zero's public surface: defineAnatomy, the behaviors, the contract helpers, WithVariantAxesOpen, expectAnatomy, a manifest fragment and a recipe pack a design system adopts"
+description: "Shipping a component @sigx/zero does not — as a peer package built from zero's public surface: defineAnatomy, the behaviors, the contract helpers, WithVariantAxesOpen, expectAnatomy, a manifest fragment, a recipe pack, and flags and properties of your own"
 layout: docs
 category: Authoring design systems
 order: 66
@@ -127,10 +127,114 @@ Conventions worth copying from any component in zero's source:
   `data-*` name throws. Where the part sets a name itself, refuse it in the type
   (`Omit<WithHtmlAttrs, 'role'>`) rather than dropping it. See
   [Accessibility](/zero/docs/accessibility/#attribute-pass-through).
+  The declaration files of your package compile with it; the type behind it, `ReservedByZero`, is
+  exported.
+- **Effects in `onMounted`** go through [`mountScope()`](/zero/docs/behaviors/#effects-in-a-mount-hook),
+  or they go on running after the component is gone.
+- **An id made from a value** goes through [`idToken()`](/zero/docs/behaviors/#ssr-safe-ids), or a value
+  with a space breaks the reference.
 - **Field size**: a form control built on `createFormControl` spreads
   `{...fc.axisAttrs()}` instead of `variantAttrs(props)`, so a control with no `size` of its
   own renders its [Field](/zero/docs/components/field/)'s. A hand-built `FieldContext`
   provides `size()`.
+
+### A part that can be combined
+
+An app may want your trigger and a Tooltip on one element. That is [`lend`](/zero/docs/composition/),
+and a part supports it with three things: the `WithLend` prop, `mergePartProps`, and `absorbable` in the
+anatomy.
+
+```tsx
+import { component, type Define } from 'sigx';
+import { createPressFeedback } from '@sigx/zero/behaviors';
+import {
+    defineAnatomy, mergePartProps, renderAsChild,
+    type PartProps, type WithAsChild, type WithLend,
+} from '@sigx/zero/contract';
+
+export const pinAnatomy = defineAnatomy('acme-pin', {
+    trigger: { element: 'button', flags: ['pressed', 'press-animating'], asChild: true, absorbable: true },
+});
+
+type PinTriggerProps = WithAsChild & WithLend & Define.Event<'pin', void> & Define.Slot<'default', PartProps>;
+
+export const PinTrigger = component<PinTriggerProps>(({ props, slots, emit }) => {
+    let el: HTMLElement | null = null;
+    const press = createPressFeedback({
+        owner: { scope: 'acme-pin', part: 'trigger' },
+        getElement: () => el,
+    });
+    const setEl = (node: HTMLElement | null) => { el = node; };
+    const bag = (): PartProps => mergePartProps(props.lend, {
+        'data-scope': 'acme-pin',
+        'data-part': 'trigger',
+        ...press,
+        onClick: () => emit('pin'),
+        ref: setEl,
+    });
+
+    return () => (props.asChild
+        ? renderAsChild(slots.default, bag())
+        : <button type="button" {...bag()}>{slots.default?.(bag())}</button>);
+});
+```
+
+- **`mergePartProps(props.lend, own)`** joins what was lent with the part's own. The part keeps its
+  `data-scope`, `data-part` and paint. Without a `lend` it returns `own`.
+- **`absorbable: true`** says that this part may be lent, and then is not in the page itself. It needs
+  `asChild: true`. No other part can have it as `parent`, and it can't have `hiddenIn`, `layout` or
+  `pseudo`.
+- **`owner`** keeps the press feedback off an element that belongs to another part. The Button it is
+  lent to has its own.
+- **Give the ref one function** for the life of the component, not a new one in every render.
+
+### A flag of your own
+
+The shared flags don't say "unread". A part can declare a flag that only your component has:
+
+```tsx
+import { component, type Define } from 'sigx';
+import { defineAnatomy, domainFlagAttrs } from '@sigx/zero/contract';
+
+export const feedAnatomy = defineAnatomy('acme-feed', {
+    root: { element: 'ul' },
+    item: { element: 'li', parent: 'root', domainFlags: ['unread'] },
+});
+
+export const FeedItem = component<Define.Prop<'unread', boolean> & Define.Slot<'default'>>(({ props, slots }) => () => (
+    <li data-scope="acme-feed" data-part="item" {...domainFlagAttrs({ unread: props.unread })}>
+        {slots.default?.()}
+        {props.unread && <span>Unread</span>}
+    </li>
+));
+```
+
+It renders `data-x-unread=""`. In a recipe the flag is called `x-unread`:
+
+```ts
+item: { states: { 'x-unread': { fontWeight: 'var(--weight-medium)' } } },
+```
+
+Everything under `data-x-` is for these flags. A name that is already a flag, a state or a synonym of
+one (`selected`, `open`, `expanded`) is refused when the fragment is merged: use the shared one.
+
+**A flag is only for styling.** Assistive technology can't see it, so say the same in text or ARIA, as
+the example does.
+
+### A CSS property of your own
+
+If your component writes a custom property on its element, such as a count or a percentage, declare it:
+
+```ts
+export const stepperAnatomy = defineAnatomy('acme-stepper', {
+    root: { element: 'div' },
+}, { runtimeProperties: ['--acme-stepper-count'] });
+```
+
+A recipe can then read `var(--acme-stepper-count)` like zero's own. The name starts with `--` and your
+scope. It is for the web only: a pack that also builds for Lynx reads it in
+[`targets.web`](/zero/docs/lynx/#per-target-recipe-sections). A scope named like a group of tokens, such
+as `color-picker`, can't declare any, because `--color-…` belongs to the design system.
 
 ## 3. Hold it to the contract
 
