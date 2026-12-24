@@ -3,7 +3,7 @@ title: Building your own component
 description: "Shipping a component @sigx/zero does not — as a peer package built from zero's public surface: defineAnatomy, the behaviors, the contract helpers, WithVariantAxesOpen, expectAnatomy, a manifest fragment, a recipe pack, and flags and properties of your own"
 layout: docs
 category: Authoring design systems
-order: 66
+order: 67
 ---
 
 # Building your own component
@@ -58,6 +58,9 @@ The rules that make it a *zero* anatomy:
   `cancelled`) together with the loading family's `loading` / `complete` / `error`, rather
   than borrowing `active` or `closed`; `executing` fails with "use `running`".
 - `parent` names the same-scope part each part renders inside; the tree must be acyclic.
+- A part that is a mark and not text, such as a tick or a dot, has `paint: true`. The
+  [audit](/zero/docs/audit/) then checks that it can be seen on what is behind it. If your component draws
+  a character there by itself, name it: `paint: { glyph: '✓' }`.
 - A part the runtime hides with `hidden` in some state declares `hiddenIn`.
 - `anatomy.toJSON()` emits exactly the manifest component shape — you never hand-write
   manifest JSON.
@@ -297,10 +300,56 @@ When a design system adopts the pack, the entry is folded into that design syste
 narrowing an axis to particular *values* is the adopting design system's decision, in its own
 vocabulary.
 
-## 5. A design system opts in
+Check it before you publish. In the component's package:
+
+```sh
+sigx zero:fragment
+```
+
+It writes `dist/fragment.json` and reports what would fail for others: a wrong version, a file that is not
+published, an export with another name than `componentExportName(scope)`, a recipe for a part you don't
+have, a pack that shows nothing in a design system without your colours or sizes. `--no-emit` only checks.
+
+A pack can use the usual steps for spacing, fonts, weights, line heights, shadows and motion without a
+fallback: `var(--space-md)`. Every design system has them. Only a token of your own needs one:
+`var(--acme-gap, 0.5rem)`.
+
+## 5. A design system picks it up
+
+A design system adopts the packages among its dependencies that name their data in `package.json`:
+
+```json
+"sigx-zero": { "fragment": "./dist/fragment.js" }
+```
+
+Installing it is all it takes. The next build says so:
+
+```text
+[acme] ecosystem: @acme/zero-feed — 1 scope(s)
+```
+
+It takes the recipes of the pack too, without the colours and sizes it doesn't have. If the design
+system has a recipe for that component itself, its own wins.
+
+`--no-ecosystem` leaves all packs out and `--ecosystem-exclude <pkg>` one; in a `build.mjs` it is
+`ecosystem: false` or `ecosystem: { exclude: [...] }`.
+
+**In an app** whose design system comes from npm, the app compiles the pack against it:
+
+```sh
+sigx zero:extend --ds @sigx/zero-basic --out src/generated
+```
+
+This writes `zero-extend.css` with the added components only, and `zero-extend.js` with the types. Import
+both, and remove the import of the design system's own `/register`: the new file replaces it. With
+`ZERO_ECOSYSTEM=0` the command stops and leaves the files alone.
+
+### By hand
+
+A fragment can also be merged explicitly, for a package that is not a dependency:
 
 ```js
-// build.mjs — build-time composition, the whole adoption
+// build.mjs
 import { runStandardBuild } from '@sigx/zero-kit/build';
 import { fragment, recipes as stepperRecipes } from '@acme/zero-stepper/fragment';
 
@@ -321,17 +370,10 @@ sigx zero:build    --extra-manifest @acme/zero-stepper/fragment   # via its expo
 sigx zero:validate --extra-manifest ./vendor/stepper-fragment.json
 ```
 
-A bare package name is read through the package's `"sigx-zero"` field, which points at the
-data entry:
-
-```json
-"sigx-zero": { "fragment": "./dist/fragment.js" }
-```
-
-A subpath is resolved through the package's exports map. Either way, the module a
+A bare package name is read through the package's `"sigx-zero"` field, and a subpath is resolved through the package's exports map. Either way, the module a
 `build.mjs` merges is exactly what the CLI merges.
 
-Merging is a statement of intent: a merged scope with no recipe draws the ordinary
+A merged scope with no recipe draws the ordinary
 `N component(s) have no recipe` warning — validate telling you the adoption is half done
 (merge the fragment *and* spread the pack, or write a recipe).
 

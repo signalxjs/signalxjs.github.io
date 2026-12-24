@@ -1,6 +1,6 @@
 ---
 title: Authoring a design system
-description: "How a @sigx/zero design system is built with @sigx/zero-kit — the package shape, tokens + recipes → CSS, the standard build, the /define and /build subpaths, what a built design system ships, and the generation skill"
+description: "How a @sigx/zero design system is built with @sigx/zero-kit — the scaffold, tokens + recipes → CSS, the standard build, the /define and /build subpaths, what a built design system ships, and the generation skill"
 layout: docs
 category: Authoring design systems
 order: 60
@@ -15,34 +15,64 @@ manifest, compiles them to four cascade layers of plain CSS, and emits the manif
 coverage report and the typed `/register` artifact. No component code is ever written or
 changed.</p>
 
-## Install
+## Start with the scaffold
+
+```bash
+pnpm create @sigx/zero-ds zero-acme --brief seeded
+cd zero-acme
+pnpm install
+pnpm build
+pnpm exec sigx zero:validate --report
+```
+
+You get a package that builds, with a style for every component. From there you change what you want to
+look different.
+
+`--brief` is the starting point: tokens and a Button in a certain style.
+
+| Brief | |
+|---|---|
+| `seeded` | Two hues, and every colour worked out from them. The easiest to make your own. |
+| `basic` | The look of `@sigx/zero-basic`. |
+| `brutalist`, `corporate`, `glass`, `riso`, `terminal` | Five distinct styles. `riso` has five variants of its own, and no `color` or `size`. |
+
+| Option | |
+|---|---|
+| `--baseline none` | Only the brief's Button, and no other component. |
+| `--targets web,lynx` | Build for [Lynx](/zero/docs/lynx/) too. |
+| `--dir <path>` | Where to put it. The default is the last part of the name. |
+| `--dry-run` | Print the files and write nothing. |
+| `--force` | Write into a folder that is not empty. It lists what it replaces. |
+| `--workspace` | For a package inside a pnpm workspace that holds `@sigx/zero` itself. |
+
+It asks no questions, so a script or an agent can run it.
+
+```
+zero-acme/
+  build.mjs             # the standard build
+  src/tokens.ts         # roles, sizes, variants, themes: start here
+  src/button.ts         # the brief's Button
+  src/baseline.ts       # the recipes of zero-basic, now yours
+  src/recipes.ts        # puts the two together
+  src/design-system.ts
+  src/index.ts          # what runs in the browser: installThemes()
+```
+
+`src/recipes.ts` calls `fitRecipesToVocabulary(baseline, tokens)`. It drops what your tokens don't
+declare, such as a size you don't have, and replaces colours you don't have with the base surfaces.
+Delete the call when all recipes use your own names.
+
+## Add it by hand
 
 ```bash
 pnpm add -D @sigx/zero-kit @sigx/cli
 ```
 
-The kit is Node-only and never a runtime dependency. `@sigx/cli` provides the `sigx` binary;
-the kit plugs its `zero:build` / `zero:validate` commands into it through its `sigx-cli`
-manifest field, and the CLI offers them in any directory that has the kit installed. Install
-both as direct dev dependencies — a package manager only links the executables of *direct*
-dependencies.
+The kit is Node-only and never a runtime dependency. `@sigx/cli` provides the `sigx` binary, and the kit
+plugs its `zero:*` commands into it. Install both as direct dev dependencies — a package manager only
+links the executables of *direct* dependencies.
 
-## The package shape
-
-There is no scaffolding command — a CLI plugin only loads where the kit is already installed,
-so it could never run in the empty directory a design system starts as. Copy the shape of
-`@sigx/zero-basic`, the smallest shipped design system:
-
-```
-packages/acme/
-  package.json        # peerDependency + devDependency on @sigx/zero, devDependency on @sigx/zero-kit
-  tsconfig.json
-  build.mjs           # the standard build, ~15 lines of declaration passing
-  src/tokens.ts       # roles, sizes, variants, modifiers, scopes, system, themes
-  src/recipes.ts      # one RecipeInput per component
-  src/design-system.ts
-  src/index.ts        # the runtime half: installThemes()
-```
+## What runs in the browser
 
 `src/index.ts` is the only module of a design system that runs in the browser, and it
 imports one thing from zero:
@@ -158,6 +188,10 @@ dependency on zero. `sigx zero:build` calls the same function, so the CLI path a
 `build.mjs` path cannot drift. See [Validate and build](/zero/docs/validate-and-build/) for
 the commands, the flags and the report.
 
+Everything the kit writes is its own: `dist/css/`, `dist/lynx/`, `dist/manifest.json`,
+`register.*`, `components.*`, `report.json` and `audit.json`. A build clears what it no longer makes, so
+don't let TypeScript write there, for example from a `src/components.ts` or a `src/lynx/` folder.
+
 ## What a built design system ships
 
 | File | What |
@@ -169,6 +203,7 @@ the commands, the flags and the report.
 | `dist/css/index.d.ts` | An empty module: the `types` condition of every stylesheet export. |
 | `dist/manifest.json` | The design-system manifest — themes with swatches, the declared vocabulary and every emitted property, and per scope what the recipes wire. Exported as `./manifest.json`. |
 | `dist/report.json` | The coverage report. Exported as `./report.json`. |
+| `dist/audit.json` | What the [audit](/zero/docs/audit/) found. Exported as `./audit.json`. |
 | `dist/register.d.ts` + `register.js` | The generated `ZeroVocabulary` augmentation. Exported as `./register`. |
 | `dist/components.d.ts` + `components.js` | Only when the design system declares an `api`: the vendor-named module. Exported as `./components`. |
 | `dist/lynx/…` | Only with `targets: ['web', 'lynx']`: the class-grammar projection. |
@@ -188,10 +223,9 @@ side-effect-import check:
 ## The generation skill
 
 The kit ships an agent skill at `skills/design-system/` (in the published package): a model
-reads the anatomy manifest, writes `tokens.ts` + `recipes.ts` against the token grammar,
-and iterates against `sigx zero:validate` until the design system is complete, contrast-safe
-and state-legible. It travels with a brief pack — five worked style briefs (`brutalist`,
-`corporate`, `glass`, `riso`, `terminal`) — and the conformance fixtures: compiling
+runs the scaffold, writes `tokens.ts` + `recipes.ts` against the token grammar,
+and iterates against `sigx zero:validate` and `sigx zero:audit` until the design system is complete,
+contrast-safe and state-legible. It travels with the briefs of the scaffold and the conformance fixtures: compiling
 `TokensInput` / `RecipeInput` files for HeroUI, Material 3, Radix Themes, Ant Design and
 Carbon, each proving a non-default axis surface builds on the contract. The JSON Schemas
 close the loop for a generator that emits plain JSON first — see
@@ -203,6 +237,7 @@ close the loop for a generator that emits plain JSON first — see
 - [Recipes](/zero/docs/recipes/) — parts, states, selectors, conditions, variants, modifiers, compounds, and the authoring rules.
 - [The compiled CSS](/zero/docs/compiled-css/) — layers, where app CSS goes, specificity, the `@scope` donut, emission order, reduced motion.
 - [Validate and build](/zero/docs/validate-and-build/) — the CLI, the validator's rules and the coverage report.
+- [The audit](/zero/docs/audit/) — whether the compiled CSS does what it claims.
 - [Manifests and schemas](/zero/docs/manifests/) — the two manifests, fragments and the JSON Schemas.
 - [Building your own component](/zero/docs/ecosystem-components/) — shipping a component zero does not.
 - [Extending a design system](/zero/docs/extending/) — deriving a design system from another with `extendDesignSystem`.

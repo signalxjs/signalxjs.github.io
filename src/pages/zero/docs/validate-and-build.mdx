@@ -17,10 +17,20 @@ actually *cover*; `zero:build` runs the same validation and then emits every art
 
 ```
 sigx zero:validate [entry | --package <pkg>] [--manifest <path>] [--extra-manifest <path|package>]...
-                   [--strict] [--report] [--report-json <path>]
+                   [--[no-]ecosystem] [--ecosystem-exclude <pkg>]...
+                   [--strict] [--report] [--report-json <path>] [--diff <path>] [--log <path>]
+sigx zero:audit    [entry | --package <pkg>] [--manifest <path>] [--extra-manifest <path|package>]...
+                   [--[no-]ecosystem] [--ecosystem-exclude <pkg>]...
+                   [--strict] [--rule <id>]... [--json <path>]
 sigx zero:build    [entry] [--manifest <path>] [--extra-manifest <path|package>]...
-                   [--out <dir>]
+                   [--[no-]ecosystem] [--ecosystem-exclude <pkg>]... [--out <dir>]
+sigx zero:fragment [--manifest <path>] [--no-emit] [--strict]
+sigx zero:extend   --ds <pkg> [--out <dir>] [--manifest <path>] [--ecosystem-exclude <pkg>]...
 ```
+
+`zero:audit` has [its own page](/zero/docs/audit/). `zero:fragment` and `zero:extend` are about
+components from other packages: see
+[Building your own component](/zero/docs/ecosystem-components/).
 
 - **`entry`** is a compiled ES module (default `./dist/design-system.js`) exporting the
   design system as `designSystem` or as its default export — so compile your TypeScript
@@ -37,16 +47,21 @@ sigx zero:build    [entry] [--manifest <path>] [--extra-manifest <path|package>]
   `fragment` (or a default export), by path or by package: a bare name (`@acme/stepper`) is
   read through the package's `"sigx-zero"` field, and a subpath (`@acme/stepper/fragment`)
   through its exports map. So the module a `build.mjs` merges is exactly what the CLI can
-  merge too. See [Building your own component](/zero/docs/ecosystem-components/#5-a-design-system-opts-in).
+  merge too. See [Building your own component](/zero/docs/ecosystem-components/#5-a-design-system-picks-it-up).
 - **`--strict`** turns warnings into a failure — the flag for CI.
 - **`--report`** prints the human-readable coverage report; **`--report-json <path>`** writes
   the machine-readable one, and `--report-json -` puts the JSON on stdout with diagnostics on
   stderr, ready to pipe.
+- **`--diff <path>`** compares with an earlier `report.json`; **`--log <path>`** keeps a line per run.
+  See [Watching your progress](#watching-your-progress).
+- **`--no-ecosystem`** leaves out the component packages it finds among the dependencies;
+  **`--ecosystem-exclude <pkg>`** leaves out one. `ZERO_ECOSYSTEM=0` in the environment does the first
+  for every run.
 - **`--out`** is the artifact directory (default `./dist`).
 
 The commands are namespaced so another plugin's `build` cannot shadow them; the bare
 `sigx build` / `sigx validate` aliases also resolve when nothing else claims those names.
-Both exit non-zero on failure, and `--help` prints the current flags.
+All exit non-zero on failure, and `--help` prints the current flags.
 
 ## Checking the design system an app consumes
 
@@ -112,6 +127,7 @@ behind the rules: **an explicit declaration closes its set.**
   error — it could never match.
 
 **Recipes — content**
+- A misspelled CSS property is an error that names the right one: `paddding` → `padding`.
 - An undeclared token reference (`var(--color-brnad)`) is an error naming the nearest
   declared token. Runtime and medium properties resolve without a declaration.
 - Physical properties with a logical twin warn, in declarations, `@keyframes` and the `css`
@@ -156,6 +172,21 @@ basic — coverage report
   validation: 0 errors, 0 warnings
 ```
 
+**The score** says how far a design system is, from 0 to 100, with a grade: A from 90, B from 80, C from
+70, D from 60. It is made of:
+
+| Part | Weight | |
+|---|---|---|
+| components | 25 | How many are styled |
+| contrast | 25 | The role pairs of the weakest theme |
+| states | 20 | States and flags that have a style. `skipStates` counts half |
+| vocabulary | 15 | Declared values that something styles |
+| issues | 15 | Errors and warnings of the validator |
+| audit | 15 | Errors and warnings of the [audit](/zero/docs/audit/) |
+
+Saying that there is no such axis costs nothing. A part that was not measured is left out, and the others
+count for more.
+
 The report is emitted whether or not validation passes — a design system that fails is
 exactly the one whose coverage is worth reading. `sigx zero:build` writes the same report to
 `dist/report.json`, so a built design system carries it without anyone running `validate`.
@@ -177,11 +208,35 @@ It carries, per design system:
   strict subset of its siblings, with `declared` marking a deliberate narrowing.
 - `themes` — the minimum contrast margin per theme across the declared role pairs, the worst
   pair, and the counts below the 3:1 floor and below AA.
+- `score`, `contrast` and `audit` — the score with the counts behind it, and the totals of the audit.
 - `api` — every vendor prop, where it routes, and its grade, when an api is declared.
 - `lynx` — the translated and dropped declarations, when the lynx target is built.
 
-The JSON declares `$schema: https://signalxjs.github.io/zero/schemas/report.schema.json`
-(`reportVersion: 2`). See [Manifests and schemas](/zero/docs/manifests/).
+The JSON has a [schema](/zero/docs/schemas/) (`reportVersion: 2`). See [Manifests and schemas](/zero/docs/manifests/).
+
+## Watching your progress
+
+`zero:build` writes `dist/report.json`. After a change, compare with it:
+
+```bash
+npx sigx zero:validate --diff dist/report.json
+```
+
+You see what moved: the score, components and values that got a style or lost it, contrast that crossed a
+limit. A state you moved to `skipStates` shows as skipped, not as done.
+
+To see a longer trend, name a log file. Each run of `zero:validate` adds a line to it and prints how it
+compares with the one before:
+
+```bash
+export ZERO_ITERATION_LOG=.zero-iterations.jsonl
+```
+
+```text
+iteration 7 — errors 0 (was 3), warnings 3 (was 14), score 92 → A (was 71 C); top: contrast-floor ×2
+```
+
+The file stays on your machine. Add it to `.gitignore`; the scaffold has done so.
 
 ## Programmatic use
 
@@ -190,7 +245,8 @@ call — merge fragments, validate, throw after printing every issue if validati
 compile, build the report, write the artifacts — and returns `{ result, written }`. The
 pieces are exported from the barrel for anything more specific: `validateDesignSystem`,
 `validateRecipes`, `validateApi`, `compileDesignSystem`, `compileTokensCss`,
-`compileRecipeCss`, `buildReport` / `formatReport`, `buildDsManifest`, `writeArtifacts`,
+`compileRecipeCss`, `buildReport` / `formatReport`, `diffReports` / `formatReportDiff`,
+`auditDesignSystem` / `formatAudit`, `buildDsManifest`, `writeArtifacts`,
 `compileRegisterDts`, `compileComponentsDts` / `compileComponentsJs`, `mergeManifests`, and
 the conformance helpers `conformanceRows` / `reportRows` / `formatConformanceMatrix`. The
 barrel is Node-only; see the [Zero Kit API](/zero/packages/zero-kit/api/).

@@ -1,0 +1,65 @@
+---
+title: The audit
+description: "sigx zero:audit — whether a design system's compiled CSS does what it says: states that look different, buttons that are reset, values that are styled, contrast in every state and theme"
+layout: docs
+category: Authoring design systems
+order: 65
+---
+
+# The audit
+
+<p class="lede">The validator reads your source and says whether it is correct. The audit reads the CSS
+that came out, and says whether it does what it claims: can a user see that a checkbox is checked, and
+read the text on a pressed button, in every theme?</p>
+
+```bash
+npx sigx zero:audit
+```
+
+`zero:build` runs it too, and writes the result to `dist/audit.json`. It never stops a build.
+
+## What it looks for
+
+| Rule | It reports | To say it is on purpose |
+|---|---|---|
+| `state-legibility/component` | Two states of a component that look the same | `skipStates` or `sameAs` |
+| `state-legibility/indicator` | A mark, such as a tick, that looks the same in all its states | `skipStates` or `sameAs` |
+| `state-legibility/disclosure` | A trigger of a Collapsible, Accordion or TreeView that doesn't show open or closed | `skipStates` or `sameAs`; a mark beside it that does show it |
+| `button-affordance` | A button that still has the browser's own look | Set `appearance: none` |
+| `reduced-motion/loop` | An endless animation that goes on for a user who asked for less motion | Set `animation: none` under `reduced-motion` |
+| `axis-value-coverage/gap` | A size or variant that other components style and this one doesn't | Narrow it in `tokens.scopes` |
+| `axis-value-coverage/ambiguous-base` | Two values that are both empty, so they look the same | — |
+| `axis-value-coverage/unused` | A value you declared that nothing styles (warning) | `axis: false` for a role |
+| `axis-coverage` | A component that takes `color` or `size` and styles none of it (warning) | An empty list in `tokens.scopes` |
+| `contrast/text` | Text below 3:1. Below 4.5:1 is a warning. Disabled text: below 2:1 | — |
+| `contrast/indicator` | A mark below 3:1 on what is behind it | — |
+| `contrast/unmeasured` | What it could not measure (info) | — |
+
+Errors make the command fail. Warnings do so with `--strict`. What you waived is counted at the end, so
+it doesn't get lost.
+
+Only the resting look counts. A difference that exists only under a media query, or only on hover, does
+not help everyone.
+
+## Contrast in every state
+
+The validator measures pairs of tokens. The audit puts each part together: the text colour that wins, on
+the background that is really behind it, in every state, with every colour and variant, in every theme.
+For a design system with all components that is more than a thousand combinations per theme.
+
+It reads CSS and doesn't draw anything, so some of them it can't judge: a gradient or an image, a value
+that is only known at runtime, a filter. Those come as `contrast/unmeasured` with a reason. **They have
+not passed.** Look at them in a browser.
+
+## Options
+
+| Flag | |
+|---|---|
+| `--strict` | Warnings fail too. For CI. |
+| `--rule <id>` | Only this rule. Can be repeated. |
+| `--json <path>` | Write the findings as JSON; `-` for stdout. |
+| `--package <pkg>` | Audit an installed design system instead of your own. |
+
+From code it is `auditDesignSystem(designSystem, manifest)` in `@sigx/zero-kit`, which gives `findings`,
+`waived`, `contrast` (every combination with its ratio) and `summary`. `formatAudit` prints it. The JSON
+has a [schema](/zero/docs/schemas/).
