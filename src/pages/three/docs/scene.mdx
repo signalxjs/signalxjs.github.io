@@ -1,0 +1,149 @@
+---
+title: The scene
+description: "Three.js classes as TSX elements: args, props, attach, existing objects, classes of your own, and the Canvas around them"
+layout: docs
+category: Guides
+order: 30
+---
+
+# The scene
+
+<p class="lede">Every class of three.js is an element, with a small first letter: `Mesh` is `<mesh>`, `BoxGeometry` is `<boxGeometry>`. Nesting builds the scene.</p>
+
+```tsx
+import { component } from 'sigx';
+import { Canvas } from '@sigx/three';
+
+export const Scene = component(() => () => (
+    <Canvas shadows camera={{ position: [4, 3, 6], lookAt: [0, 0, 0], fov: 50 }}>
+        <color attach="background" args={['#0b0e14']} />
+        <ambientLight intensity={0.4} />
+        <directionalLight position={[5, 8, 3]} castShadow />
+        <group position={[0, 0.5, 0]}>
+            <mesh castShadow rotation={[0, Math.PI / 4, 0]}>
+                <boxGeometry args={[1, 1, 1]} />
+                <meshStandardMaterial color="orange" />
+            </mesh>
+        </group>
+        <mesh receiveShadow rotation-x={-Math.PI / 2}>
+            <planeGeometry args={[10, 10]} />
+            <meshStandardMaterial color="#334155" />
+        </mesh>
+    </Canvas>
+));
+```
+
+HTML elements can't go inside `<Canvas>`. Put them next to it, and lay them over it with CSS.
+
+## Props
+
+- **`args`** are the arguments of the constructor: `<boxGeometry args={[1, 1, 1]} />` is `new BoxGeometry(1, 1, 1)`. New arguments build the object again, so change them rarely.
+- **Other props** are the object's properties. Vectors, rotations and colors take short forms: `position={[1, 2, 3]}`, `scale={2}`, `color="hotpink"`.
+- **A dash reaches inside:** `position-x={1}`, `material-color="red"`, `shadow-mapSize-width={2048}`.
+- **A signal** can stand in for any value: see [Movement](/three/docs/movement/#signals-as-props).
+- **A prop you take away** goes back to three's default.
+
+`objectRef()` gives you the three.js object behind an element, once it is mounted:
+
+```tsx
+import { component, onMounted } from 'sigx';
+import { objectRef } from '@sigx/three';
+import type { Mesh } from 'three';
+
+export const Ball = component(() => {
+    const mesh = objectRef<Mesh>();
+    onMounted(() => mesh.current!.geometry.computeBoundingSphere());
+    return () => <mesh ref={mesh}><sphereGeometry /><meshNormalMaterial /></mesh>;
+});
+```
+
+## Geometries, materials and `attach`
+
+A geometry, a material or a fog finds its place in its parent by itself. Anything else that isn't an object in the scene needs `attach`, the property it belongs to:
+
+```tsx
+import { useTexture } from '@sigx/three';
+import { component } from 'sigx';
+
+export const Background = component(() => {
+    const sky = useTexture('/sky.jpg');
+    return () => (
+        <>
+            <color attach="background" args={['#0b0e14']} />
+            <mesh>
+                <boxGeometry />
+                <meshBasicMaterial>
+                    {sky.value ? <primitive object={sky.value} attach="map" /> : null}
+                </meshBasicMaterial>
+            </mesh>
+        </>
+    );
+});
+```
+
+For a mesh with several materials, use `attach="material-0"`, `attach="material-1"` and so on.
+
+## Four names are different
+
+`Line`, `Audio`, `Path` and `Source` share their name with HTML or SVG elements. They are `<threeLine>`, `<threeAudio>`, `<threePath>` and `<threeSource>`.
+
+## Existing objects and your own classes
+
+`<primitive object={…} />` puts an object you already have into the scene. SignalX never disposes it.
+
+A class that isn't part of `three` itself, such as the controls, has to be registered once:
+
+```tsx
+// src/orbit-controls.tsx
+import { component, onUnmounted } from 'sigx';
+import { extend, useThree, useFrame, objectRef, type ThreeElement } from '@sigx/three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+extend({ orbitControls: OrbitControls });
+
+declare module '@sigx/three-runtime' {
+    interface ThreeElements {
+        orbitControls: ThreeElement<typeof OrbitControls>;
+    }
+}
+
+export const Orbit = component(() => {
+    const { camera, canvas } = useThree();
+    const controls = objectRef<OrbitControls>();
+    useFrame(() => { controls.current?.update(); });
+    onUnmounted(() => controls.current?.dispose());
+    return () => <orbitControls ref={controls} attach={() => () => {}} args={[camera, canvas]} enableDamping />;
+});
+```
+
+The controls aren't an object in the scene. `attach` with an empty function says so.
+
+## `<Canvas>`
+
+| Prop | What it does |
+|---|---|
+| `camera` | Settings for a perspective camera (`fov`, `near`, `far`, `position`, `lookAt`), or a camera of your own. Without it: 5 units in front of the origin. |
+| `shadows` | `true` turns shadows on. Lights need `castShadow`, objects `castShadow` or `receiveShadow`. |
+| `frameloop` | `'always'`, or `'demand'` to [draw only on changes](/three/docs/movement/#draw-only-on-changes). |
+| `dpr` | Pixels per CSS pixel, or `[min, max]`. Without it: the screen's own, between 1 and 2. |
+| `gl` | Parameters for `WebGLRenderer`, a renderer, or a function that makes one, such as [WebGPU](/three/docs/runtime/#webgpu). |
+| `events` | `false` turns clicks and hover off. |
+| `onCreated` | Runs when the scene is ready, with its state. |
+
+{/* three 0.1.1: frameloop and dpr follow the prop. Then only the others are read once. */}
+
+`<Canvas>` reads these props once, when it mounts. To change the mode later, call `api.store?.setFrameloop('demand')`, where `api` comes from the `ref` of `<Canvas>`.
+
+`class`, `style` and `id` go to the `<div>` around the canvas.
+
+Inside, `useThree()` gives you the renderer (`gl`), `scene`, `camera`, `size` and more. `useSize()` is the size as signals, for a component that renders something else on a small canvas.
+
+## Services and server rendering
+
+Whatever you [provide](/core/docs/advanced/factories/) around `<Canvas>` can be used inside it, and so can your stores.
+
+On a server, `<Canvas>` renders as an empty canvas. The scene starts in the browser, when the page is hydrated. three.js still runs on import, and is large, so load a scene that isn't needed at once with a dynamic `import()`.
+
+## Cleaning up
+
+When a geometry, material or texture element goes away, it is disposed. To keep one, set `dispose={null}` on it. An object you create yourself and pass as a prop, as in `<mesh geometry={shared} />`, is never disposed. That is how several meshes share one, and it is yours to dispose.

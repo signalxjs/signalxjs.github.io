@@ -1,0 +1,141 @@
+---
+title: Movement
+description: "Three ways to change a three.js scene over time: useFrame, signals as props, and a new render, plus fixed steps and drawing only on changes"
+layout: docs
+category: Guides
+order: 40
+---
+
+# Movement
+
+<p class="lede">What changes on every frame goes in `useFrame`. What changes now and then is a signal. What adds or removes objects is an ordinary render.</p>
+
+## `useFrame`
+
+```tsx
+import { component } from 'sigx';
+import { objectRef, useFrame } from '@sigx/three';
+import type { Mesh } from 'three';
+
+export const Planet = component(() => {
+    const mesh = objectRef<Mesh>();
+    useFrame((state, delta) => {
+        mesh.current!.rotation.y += delta * 0.5;
+        mesh.current!.position.x = Math.sin(state.clock.elapsed) * 2;
+    });
+    return () => <mesh ref={mesh}><sphereGeometry /><meshNormalMaterial /></mesh>;
+});
+```
+
+- Multiply speeds with `delta`, the seconds since the last frame. Then the scene moves equally fast on every screen. `delta` is never more than 0.1.
+- The callback stops by itself when the component goes away.
+- `useFrame(callback, { priority: 1 })` runs after the ones without a priority, `-1` before them.
+- `useFrame` works only in a component inside `<Canvas>`.
+
+## Signals as props
+
+Pass a signal itself, a computed or a function, and the renderer writes each change straight to the object. The component doesn't render again:
+
+```tsx
+import { component, computed, signal } from 'sigx';
+
+const level = signal(0.5);
+const color = computed(() => (level.value > 0.8 ? 'red' : 'limegreen'));
+
+export const Bar = component(() => () => (
+    <mesh scale-y={level} position-y={() => level.value / 2}>
+        <boxGeometry args={[0.3, 1, 0.3]} />
+        <meshStandardMaterial color={color} />
+    </mesh>
+));
+```
+
+If you write several signals at once, wrap them in [`batch()`](/core/docs/effects/).
+
+## A new render
+
+Reading a signal in the render function works as everywhere in SignalX: the component renders again. Use it to add and remove objects, not to move them:
+
+```tsx
+import { component, signal } from 'sigx';
+
+const boxes = signal([{ id: 1, x: -1 }, { id: 2, x: 1 }]);
+
+export const Boxes = component(() => () => (
+    <>
+        {boxes.map((box) => (
+            <mesh key={box.id} position-x={box.x}>
+                <boxGeometry />
+                <meshNormalMaterial />
+            </mesh>
+        ))}
+    </>
+));
+```
+
+Keep three.js objects themselves out of signals and component props. SignalX would wrap them in a proxy, which is slow. Use a ref or a variable.
+
+## Fixed steps
+
+`useFixedUpdate` runs 60 times a second, however fast the screen is. Use it for a simulation that has to give the same result everywhere:
+
+```tsx
+import { component } from 'sigx';
+import { objectRef, useFixedUpdate, useFrame } from '@sigx/three';
+import type { Mesh } from 'three';
+
+export const Falling = component(() => {
+    const mesh = objectRef<Mesh>();
+    let previous = 5;
+    let height = 5;
+    let speed = 0;
+    const fixed = useFixedUpdate((step) => {
+        previous = height;
+        speed -= 9.81 * step;
+        height = Math.max(0, height + speed * step);
+    });
+    useFrame(() => {
+        mesh.current!.position.y = previous + (height - previous) * fixed.alpha();
+    });
+    return () => <mesh ref={mesh}><sphereGeometry /><meshNormalMaterial /></mesh>;
+});
+```
+
+`fixed.alpha()` says how far the frame is between two steps, from 0 to 1. Drawing in between makes the movement smooth. If a frame takes very long, at most five steps run and the rest is dropped.
+
+## Draw only on changes
+
+By default the scene is drawn on every frame, also when nothing moves. For a scene that mostly stands still, `frameloop="demand"` saves the battery:
+
+```tsx
+import { component } from 'sigx';
+import { Canvas } from '@sigx/three';
+
+export const Product = component(() => () => (
+    <Canvas frameloop="demand">
+        <ambientLight />
+        <mesh><boxGeometry /><meshStandardMaterial /></mesh>
+    </Canvas>
+));
+```
+
+A changed prop, a signal or a new render draws a frame by itself. If you change an object by hand, ask for one with `useThree().invalidate()`. `useFrame` runs only on the frames that are drawn.
+
+With `frameloop="never"` nothing is drawn until you call `advance()`. That is useful in tests.
+
+## Draw it yourself
+
+With `manual`, your callback draws instead of `<Canvas>`, for effects that need several passes:
+
+```tsx
+import { component } from 'sigx';
+import { useFrame } from '@sigx/three';
+
+export const TwoPasses = component(() => {
+    useFrame(({ gl, scene, camera }) => {
+        gl?.render(scene, camera);
+        // …then draw the next pass
+    }, { manual: true });
+    return () => null;
+});
+```

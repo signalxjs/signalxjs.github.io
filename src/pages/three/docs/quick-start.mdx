@@ -1,0 +1,72 @@
+---
+title: Quick start
+description: "Install @sigx/three and draw a turning cube, with an HTML button that changes it"
+layout: docs
+category: Getting Started
+order: 20
+---
+
+# Quick start
+
+<p class="lede">A cube that turns, and a button in HTML that changes it.</p>
+
+## 1. Install
+
+In a SignalX app ([create one](/core/docs/installation/) if you have none):
+
+```bash
+npm install @sigx/three three
+npm install -D @types/three
+```
+
+Your TypeScript and Vite settings stay as they are. The elements of three.js work next to the HTML ones.
+
+## 2. Draw the cube
+
+```tsx
+// src/App.tsx
+import { component, signal } from 'sigx';
+import { Canvas, objectRef, useFrame } from '@sigx/three';
+import type { Mesh } from 'three';
+
+const wireframe = signal(false);
+
+const Cube = component(() => {
+    const mesh = objectRef<Mesh>();
+    useFrame((_, delta) => {
+        mesh.current!.rotation.y += delta;
+    });
+    return () => (
+        <mesh ref={mesh}>
+            <boxGeometry args={[1, 1, 1]} />
+            <meshStandardMaterial color="hotpink" wireframe={wireframe} />
+        </mesh>
+    );
+});
+
+export const App = component(() => () => (
+    <main style="height: 400px">
+        <button onClick={() => { wireframe.value = !wireframe.value; }}>Wireframe</button>
+        <Canvas camera={{ position: [0, 0, 4] }}>
+            <ambientLight intensity={0.5} />
+            <directionalLight position={[3, 3, 3]} />
+            <Cube />
+        </Canvas>
+    </main>
+));
+```
+
+- `<Canvas>` fills its parent, so the parent needs a height.
+- `useFrame` runs on every frame. `delta` is the time since the last one, in seconds.
+- `wireframe` is passed as the signal itself, without `.value`. The renderer writes each change to the material, and `Cube` doesn't render again.
+
+## If you see nothing
+
+- **No height:** give the element around `<Canvas>` one.
+- **All black:** `meshStandardMaterial` needs a light. Add one, or try `meshBasicMaterial`, which needs none.
+- **The camera is inside the object:** move it back with `camera={{ position: [0, 0, 10] }}`.
+
+## Next steps
+
+- [The scene](/three/docs/scene/)
+- [Movement](/three/docs/movement/)

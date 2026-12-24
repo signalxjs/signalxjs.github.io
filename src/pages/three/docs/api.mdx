@@ -1,0 +1,103 @@
+---
+title: API reference
+description: "Everything @sigx/three, @sigx/three-rapier and @sigx/three-runtime export"
+layout: docs
+category: Reference
+order: 200
+---
+
+# API reference
+
+The guides explain how to use these. This page lists what exists.
+
+## `@sigx/three`
+
+### The scene
+
+| Export | What it is |
+|---|---|
+| `Canvas` | [The component](/three/docs/scene/#canvas) that holds a scene. Its `ref` gets a `CanvasApi`: `root`, `store`, `invalidate()`, `advance()`. |
+| `useThree()` | The state of the scene, see below. |
+| `useFrame(callback, { priority, manual })` | [Runs on every frame](/three/docs/movement/). Returns a function that stops it. |
+| `useFixedUpdate(callback, { step, maxSubSteps })` | [Runs in fixed steps](/three/docs/movement/#fixed-steps). Returns `{ stop, alpha }`. |
+| `useSize()` | `width`, `height`, `dpr` and `frameloop`, to read in a render function. |
+| `objectRef<T>()` | A ref whose `current` is the three.js object. |
+| `extend(classes)` | [Registers classes](/three/docs/scene/#existing-objects-and-your-own-classes) as elements. |
+| `createRoot`, `threeMount`, `ROOT_TOKEN` | From [the runtime](/three/docs/runtime/). |
+
+`useThree()` returns:
+
+| Field | What it is |
+|---|---|
+| `gl`, `scene`, `camera`, `canvas` | The renderer, the scene, the camera and the `<canvas>` element. |
+| `raycaster`, `pointer` | What finds the object under the pointer, and where the pointer is, from -1 to 1. |
+| `size` | `width`, `height`, `dpr`, `top`, `left`. |
+| `clock` | `elapsed` and `delta` in seconds, `frame`, `alpha`. |
+| `invalidate(frames)`, `advance(seconds)` | Ask for a frame. Draw one now. |
+| `setCamera(camera)`, `setFrameloop(mode)`, `setSize(width, height, dpr)` | Change it while it runs. |
+
+These are plain values, not signals. In a render function, use `useSize()`.
+
+### Loading
+
+| Export | What it is |
+|---|---|
+| `useGLTF(url, { draco, onProgress })` | A model. `useGLTF.preload(url)` loads it early. |
+| `useTexture(url, { colorSpace, anisotropy })` | One texture, a list, or an object of them. |
+| `useAudio(url, { positional, loop, volume, listener })` | `play()`, `stop()`, `playing`, `audio`, `buffer`. |
+| `useLoader(Loader, url, { extensions, onProgress })` | Any loader of three.js. |
+| `preload(Loader, url)`, `preloadTexture(url)` | Load early. |
+| `clearLoaderCache(Loader, url)` | [Free what was loaded](/three/docs/assets/#memory). |
+| `listenerFor(camera)` | The camera's `AudioListener`. |
+
+Loading functions return `value`, `loading`, `error`, `state` and `reload()`.
+
+### Input
+
+| Export | What it is |
+|---|---|
+| `useActionMap(actions, { axes, gamepad, preventDefault })` | [Named controls](/three/docs/input/). |
+| `useKeyboard({ target, preventDefault })` | Keys. |
+| `useGamepad(index, { deadzone, threshold })` | One gamepad. `GamepadButton` and `GamepadAxis` name its parts. |
+| `usePointer({ target })` | The pointer over the canvas. |
+| `usePointerLock({ target })` | `lock()`, `unlock()`, `isLocked`, `movement`. |
+
+### Objects
+
+| Export | What it is |
+|---|---|
+| `useInstances(count, { color })` | [Many copies of one object](/three/docs/performance/). |
+| `useAnimations(clips, object)` | `play(name, { fade, loop, repetitions, timeScale })`, `stop(name)`, `current`, `names`, `actions`, `mixer`. |
+| `useHelper(object, Helper, ...args)` | Shows one of three's helpers, such as `BoxHelper`, for an object. |
+
+{/* three 0.1.1: useHelper and useAnimations take any objectRef; remove this paragraph (three#43). */}
+
+In 0.1.0 the types of `useAnimations` and `useHelper` accept only an `objectRef<Object3D>()`. For a ref of another type, pass a function: `useHelper(() => light.current, DirectionalLightHelper)`.
+
+## `@sigx/three-rapier`
+
+| Export | What it is |
+|---|---|
+| `Physics` | [The world](/three/docs/physics/#the-world): `gravity`, `timeStep`, `maxSubSteps`, `interpolate`, `paused`, `debug`, `onReady`. |
+| `RigidBody` | [A body](/three/docs/physics/#bodies). Its `ref` gets a `RigidBodyApi`. |
+| `Collider` | [A shape](/three/docs/physics/#shapes). |
+| `Debug` | What `<Physics debug>` draws. |
+| `useRapier()` | `rapier`, `world`, `eventQueue`, `ready`, `bodies`, `colliders`. |
+
+`RigidBodyApi` has `raw` (Rapier's body), `group` (the three.js object), and:
+
+- **Push:** `applyImpulse`, `applyTorqueImpulse`, `addForce`, `resetForces`
+- **Set:** `setLinvel`, `setAngvel`, `setTranslation`, `setRotation`, `setNextKinematicTranslation`, `setNextKinematicRotation`
+- **Read, into a vector you pass:** `linvel(out)`, `angvel(out)`, `translation(out)`, `rotation(out)`
+- **Sleep:** `sleep`, `wakeUp`, `isSleeping`. A body at rest sleeps until something touches it; `onSleep` and `onWake` tell you.
+
+## `@sigx/three-runtime`
+
+| Import | What it has |
+|---|---|
+| `@sigx/three-runtime` | `createRoot`, `threeMount`, `extend`, `useThree`, `useFrame`, `useFixedUpdate`, `useSize`, `objectRef` |
+| `@sigx/three-runtime/webgl`, `/webgpu` | `webgl(params)` and `webgpu(params)`, for the `gl` option |
+| `@sigx/three-runtime/platform` | Makes `defineApp(…).mount('canvas')` mount into a scene |
+| `@sigx/three-runtime/jsx-runtime` | What `jsxImportSource: "@sigx/three-runtime"` uses |
+
+`createRoot(canvas, options)` takes the options of `<Canvas>`, plus `size` (a fixed size), `maxDelta`, `raycaster` and `scheduler`. It returns `store`, `scene`, `render(element)`, `unmount()`, `invalidate()`, `advance()`, `setSize()` and `ready`, a promise for renderers that need time to start.

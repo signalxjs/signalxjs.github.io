@@ -1,0 +1,118 @@
+---
+title: Physics
+description: "Let three.js objects fall, collide and trigger things with @sigx/three-rapier"
+layout: docs
+category: Guides
+order: 90
+---
+
+# Physics
+
+<p class="lede">`@sigx/three-rapier` moves your meshes with the [Rapier](https://rapier.rs) engine: they fall, bounce, push each other and tell you when they touch.</p>
+
+```bash
+npm install @sigx/three-rapier @dimforge/rapier3d-compat
+```
+
+```tsx
+import { component, signal } from 'sigx';
+import { Canvas } from '@sigx/three';
+import { Collider, Physics, RigidBody, type RigidBodyApi } from '@sigx/three-rapier';
+
+const score = signal(0);
+
+const Ball = component(() => {
+    let body: RigidBodyApi | null = null;
+    return () => (
+        <RigidBody ref={(api) => { body = api; }} position={[0, 4, 0]} colliders="ball" restitution={0.7}>
+            <mesh onClick={() => body?.applyImpulse({ x: 0, y: 3, z: 0 })}>
+                <sphereGeometry args={[0.5]} />
+                <meshStandardMaterial color="orange" />
+            </mesh>
+        </RigidBody>
+    );
+});
+
+export const Game = component(() => () => (
+    <div style="height: 400px">
+        <p>Score: {score.value}</p>
+        <Canvas camera={{ position: [0, 3, 8] }}>
+            <ambientLight />
+            <directionalLight position={[3, 5, 3]} />
+            <Physics>
+                <Ball />
+                <RigidBody type="fixed">
+                    <mesh position-y={-0.5}>
+                        <boxGeometry args={[10, 1, 10]} />
+                        <meshStandardMaterial color="gray" />
+                    </mesh>
+                </RigidBody>
+                <Collider
+                    shape="cuboid"
+                    args={[1, 0.2, 1]}
+                    position={[0, 2.5, 0]}
+                    sensor
+                    onIntersectionEnter={() => { score.value++; }}
+                />
+            </Physics>
+        </Canvas>
+    </div>
+));
+```
+
+The engine is about 2 MB of WebAssembly and loads when `<Physics>` mounts. What is inside `<Physics>` appears once it is ready.
+
+## Bodies
+
+`<RigidBody>` is a group that the engine moves. Its `type` says how:
+
+| `type` | It |
+|---|---|
+| `'dynamic'` (default) | Falls and is pushed. |
+| `'fixed'` | Never moves: floors and walls. |
+| `'kinematicPosition'`, `'kinematicVelocity'` | Is moved by you and pushes others: lifts, doors. |
+
+- **Start values:** `position`, `rotation`, `linvel` and `angvel` count when the body appears. To move it later, use the `ref`: `applyImpulse`, `setLinvel`, `setTranslation`, and `setNextKinematicTranslation` for kinematic bodies.
+- **Feel:** `restitution` is how much it bounces, `friction` how much it brakes. `mass`, `gravityScale`, `linearDamping` and `lockRotations` do what they say.
+- **Fast and small:** `ccd` keeps a bullet from flying through a wall.
+- Put bodies directly into `<Physics>`. Inside a group that is moved or turned, they end up in the wrong place.
+
+## Shapes
+
+The engine doesn't see your mesh, but a simpler shape around it. `<RigidBody colliders="…">` makes one for each mesh inside:
+
+- **`'cuboid'`** (default) and **`'ball'`** are the cheapest.
+- **`'hull'`** wraps the mesh tightly, without dents: rocks, furniture.
+- **`'trimesh'`** is exact and expensive. Only for fixed scenery.
+- **`false`** makes none. Then add your own with `<Collider>`.
+
+`<Collider>` takes a `shape` and its `args`: `cuboid` half the size on each axis, `ball` the radius, `capsule`, `cylinder` and `cone` half the height and the radius. Inside a `<RigidBody>` it belongs to that body. Alone it stands still in the world.
+
+`<Physics debug>` draws all shapes as lines. It is slow, so only while you develop.
+
+## When things touch
+
+- **`onCollisionEnter`** and **`onCollisionExit`**, on a body or a collider.
+- **`onIntersectionEnter`** and **`onIntersectionExit`**, for a `sensor`: a shape that others pass through, such as a goal.
+
+The handler gets `target` and `other`, the two bodies. The object is used again for the next event, so take out what you want to keep.
+
+## The world
+
+`<Physics>` takes `gravity` (default `[0, -9.81, 0]`), `paused`, and `timeStep`. For everything else Rapier can do, such as joints and rays, `useRapier()` gives you its `world` and the `rapier` module:
+
+```tsx
+import { component } from 'sigx';
+import { useFrame } from '@sigx/three';
+import { useRapier } from '@sigx/three-rapier';
+
+export const GroundCheck = component(() => {
+    const { rapier, world } = useRapier();
+    const ray = new rapier!.Ray({ x: 0, y: 5, z: 0 }, { x: 0, y: -1, z: 0 });
+    useFrame(() => {
+        const hit = world!.castRay(ray, 10, true);
+        if (hit) console.log('ground after', hit.timeOfImpact);
+    });
+    return () => null;
+});
+```

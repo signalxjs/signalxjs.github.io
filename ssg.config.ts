@@ -167,6 +167,11 @@ export default defineSSGConfig({
             showDrafts: 'dev',
             sectionOrder: ['Getting Started', 'Guides', 'Reference'],
         },
+        'three-docs': {
+            path: '/three/docs',
+            showDrafts: 'dev',
+            sectionOrder: ['Getting Started', 'Guides', 'Reference'],
+        },
         'ai-docs': {
             path: '/ai/docs',
             showDrafts: 'dev',
@@ -423,6 +428,7 @@ export default defineSSGConfig({
             { title: 'Internationalization', collections: ['i18n-docs'] },
             { title: 'Mermaid Diagrams', collections: ['mermaid-docs'] },
             { title: 'Rich Text (documents, markdown & HTML, streaming view, block editor)', collections: ['richtext-docs'] },
+            { title: 'Three (three.js scenes in TSX, input, physics)', collections: ['three-docs'] },
             { title: 'AI (chat, tools, structured output, UI from JSON)', collections: ['ai-docs'] },
             { title: 'daisyUI Components', collections: ['daisyui-docs', 'daisyui-api'] },
             { title: 'Zero (unstyled components + design systems)', collections: ['zero-docs'] },

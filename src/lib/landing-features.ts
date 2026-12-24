@@ -94,6 +94,11 @@ const FEATURES: Record<string, LandingFeature[]> = {
         { icon: 'layers', title: 'One API, many models', body: 'Claude, OpenAI or your own. Change the model and keep the rest of the code.' },
         { icon: 'sparkle', title: 'Testable without a key', body: 'A scripted model gives the same answer every time, in tests and in development.' },
     ],
+    three: [
+        { icon: 'layers', title: 'A scene and its page', body: 'HTML and 3D share signals, stores and services. A button changes a mesh.' },
+        { icon: 'bolt', title: 'No render per frame', body: 'A signal writes straight to the object, and the frame loop leaves components alone.' },
+        { icon: 'cube', title: 'All of three.js', body: 'Every class is an element, with types. Your own classes too.' },
+    ],
     richtext: [
         { icon: 'layers', title: 'One document, many formats', body: 'An mdast-shaped tree that markdown, HTML and plain text parse into and serialize out of.' },
         { icon: 'bolt', title: 'Streaming-stable', body: 'Finalized blocks keep their identity while AI tokens arrive, so only the live block re-renders.' },
